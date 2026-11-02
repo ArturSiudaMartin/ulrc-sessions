@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+</head>
+<body>
+<title>ULRC Sessions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+/* Layout: one narrow column, phone first. Header, workout of the day, admin panel (admin view only), tabs, then sessions grouped by day. */
+:root{
+  --bg:#ffffff; --surface:#f2f6f3; --fg:#0b0f0c; --muted:#56635b; --line:#d8dfda;
+  --green:#14532D; --on-green:#ffffff; --accent-text:#14532D;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#080b09; --surface:#111713; --fg:#f1f5f2; --muted:#9aa89f; --line:#233028; --accent-text:#8fc7a6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080b09; --surface:#111713; --fg:#f1f5f2; --muted:#9aa89f; --line:#233028; --accent-text:#8fc7a6; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--body);
+  padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 12px;min-width:0;max-width:100%;box-sizing:border-box}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.brand{font:600 36px/1 var(--display);letter-spacing:.08em;margin:0}
+.me{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;min-width:0}
+.me p{margin:0;font-size:14px;color:var(--muted)}
+.me b{color:var(--fg);font-weight:600}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btns button,.sm{min-height:36px;padding:0 12px;font-size:14px}
+.label{font:500 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text);margin:0}
+.wod,.panel{background:var(--surface);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
+#wod{display:flex;flex-direction:column;gap:12px}
+#wod .none{margin:0;color:var(--muted)}
+#wod .lbl{color:var(--muted)}
+.wk{display:flex;flex-direction:column;gap:2px}
+.tabs{display:flex;gap:8px}
+.tabs button[aria-pressed="true"],.pri,.btns button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-green)}
+#list{display:flex;flex-direction:column;gap:24px}
+.mine{margin:0;color:var(--muted)}
+section h3{font:500 20px/1.2 var(--display);letter-spacing:.04em;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--fg)}
+ul{list-style:none;margin:0;padding:0}
+.sess{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.when{display:flex;flex-direction:column;gap:2px}
+.time{font:600 30px/1 var(--display);font-variant-numeric:tabular-nums}
+.per{font-size:13px;color:var(--muted)}
+.what{display:flex;flex-direction:column;gap:4px;min-width:0}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.what h4{font:600 22px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin:0}
+.full{background:var(--green);color:var(--on-green);font-size:13px;font-weight:600;padding:2px 8px;border-radius:2px}
+.what p{margin:0}
+.count{font-weight:500;font-variant-numeric:tabular-nums}
+.blocks{display:flex;flex-direction:column;gap:6px;margin-block:2px}
+.bl{display:flex;flex-direction:column;min-width:0}
+.bl b{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+.bl span{font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.names{font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.names b{color:var(--fg);font-weight:600}
+.lbl{display:block;font:500 12px/1.6 var(--display);letter-spacing:.14em;text-transform:uppercase}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.what .note{font-size:14px;color:var(--muted);margin-top:8px}
+.adm{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.adm li{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted)}
+.adm b{color:var(--fg);font-weight:600}
+.lim{display:flex;align-items:center;gap:12px;min-height:44px}
+.lim b{font-size:18px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.form{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.two,.bg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 12px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.blocks-ed,.blist{display:flex;flex-direction:column;gap:8px}
+.blocks-ed{align-items:flex-start}
+.blist{align-self:stretch}
+.blk{display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:4px}
+.blk .f,.blk .bg,.blk .xg{align-self:stretch}
+.xg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.f{min-width:0}
+.f>input,.f>select,.f>textarea{width:100%}
+.what .detail{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tt{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:4px}
+.tt>p{margin:0;font-size:14px;color:var(--muted)}
+.tt li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:6px;border-top:1px solid var(--line)}
+.tt li>div{display:flex;flex-direction:column;min-width:0}
+.tt li b{font-weight:600}
+.tt li span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.f>input[type="file"]{padding:8px 12px;font-size:14px}
+.pgrp{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:0;min-width:0;padding:12px;border:1px solid var(--line);border-radius:4px}
+.pgrp>legend{padding:0 4px}
+.pgrp>.f,.pgrp>.blocks-ed,.pgrp>.mine{align-self:stretch}
+.tt li button{white-space:nowrap;flex:none}
+.tt li em{font-style:normal;font-size:14px;color:var(--muted);white-space:nowrap}
+.adm .acts{margin:0}
+.plan{display:flex;flex-direction:column;gap:2px;margin-block:2px}
+.ex{display:flex;flex-direction:column;gap:2px}
+.ex li{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.ex span{min-width:0;overflow-wrap:anywhere}
+.ex b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ex i{display:block;font-style:normal;font-size:13px;color:var(--muted)}
+.what .err,.err{color:var(--fg);font-weight:600;font-size:14px;margin:0}
+.empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0}
+</style>
+
+<div id="app">
+  <header>
+    <h1 class="brand">ULRC</h1>
+    <div class="me">
+      <p>Signed in as <b id="who"></b></p>
+      <div class="btns">
+        <button id="adminbtn" type="button" aria-pressed="false"></button>
+        <button id="theme" type="button"></button>
+      </div>
+    </div>
+  </header>
+  <div class="wod">
+    <p class="label">Workout of the day</p>
+    <div id="wod"></div>
+  </div>
+  <div class="panel" id="admin" hidden></div>
+  <div class="tabs" role="group" aria-label="Sessions view">
+    <button type="button" data-tab="upcoming" aria-pressed="true">Upcoming</button>
+    <button type="button" data-tab="history" aria-pressed="false">History</button>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script>
+/* ===== DATA BLOCK: a real backend replaces everything in here ===== */
+const CONFIG = { defaultLimit: 20, bikeLimit: 4, me: 'artur' };   // bikeLimit: on-bike places per erg session, on top of the rowing limit
+const MEMBERS = [   // from Artur. admin is true for Artur and Daniel Daly.
+  { id: 'artur', name: 'Artur', admin: true }, { id: 'daniel', name: 'Daniel Daly', admin: true },
+  { id: 'sean', name: 'Sean' }, { id: 'liam', name: 'Liam' }, { id: 'luke', name: 'Luke Fitzgerald' },
+  { id: 'glen', name: 'Glen' }, { id: 'adam', name: 'Adam' }, { id: 'eoin', name: 'Eoin' },
+  { id: 'rowan', name: 'Rowan' }, { id: 'bill', name: 'Bill' }, { id: 'sq', name: 'SQ' }, { id: 'ian', name: 'Ian' }
+];
+const TYPES = { erg: 'Erg', weights: 'Weights', run: 'Run' };
+// A block is { n, piece, rest, rate, notes }, all optional text, e.g. { n: '6', piece: '2k', rest: '5min', rate: '26' }.
+let SESSIONS = [];       // starts empty. Shape: { id, date:'YYYY-MM-DD', time:'HH:MM', period:'morning'|'evening' (from the time),
+                         //   type, limit (erg/weights only), blocks? (erg only): [block], planId? (weights only), note?, tt? (timetable entry it came from), signups:[{ member, bike }] in join order, sample? }
+// Timetable read by Claude from Nov_26.pdf ("Master Program"), 02/11/2026 to 29/11/2026. The PDF has no times.
+// Each day lists its first-row session, then its last-row session. "Off" rows are left out.
+// Mapping: Ergo and Bike/Ergo to erg, Row and Provinces Indoor to erg (no rowing type yet), GYM to weights, Run to run.
+const UT2 = (erg, bike) => ({ type: 'erg', label: 'Bike/Ergo', blocks: [{ piece: erg + ' UT2', notes: `Or ${bike} on the C2 bike` }] });
+const GYM = n => ({ type: 'weights', label: 'GYM ' + n, plan: 'GYM ' + n });
+const RUN = { type: 'run', label: 'Run', note: '10k Club Run' };
+const ERGO = b => ({ type: 'erg', label: 'Ergo', blocks: [b] });
+const THRESH = ERGO({ n: '3', piece: '18min', rest: '5min', rate: '22/24/26', notes: '6min @22, 6min @24, 6min @26. Threshold. Distance: 22k' });
+const SPRINT = n => ERGO({ n, piece: '60 sec', rest: '7min', notes: 'Flat out for every stroke. Distance: 16k' });
+const ROW = { type: 'erg', label: 'Row', note: 'Row', blocks: [{ n: '6', piece: '2k', rest: '8min', notes: 'Distance: 22k' }] };
+const MON = b => ERGO(b);
+const TIMETABLE = { source: 'Nov_26.pdf', days: {
+  '2026-11-02': [MON({ n: '8', piece: '500m', rest: '5min', rate: 'RP', notes: 'Distance: 16k' })],
+  '2026-11-03': [UT2('22k', '44k'), GYM(1)], '2026-11-04': [THRESH, RUN], '2026-11-05': [UT2('22k', '44k'), GYM(2)],
+  '2026-11-06': [SPRINT('8')], '2026-11-07': [ROW], '2026-11-08': [],
+  '2026-11-09': [MON({ n: '8', piece: '500m', rest: '4min', rate: 'RP', notes: 'Distance: 16k' })],
+  '2026-11-10': [UT2('22k', '44k'), GYM(1)], '2026-11-11': [THRESH, RUN], '2026-11-12': [UT2('22k', '44k'), GYM(2)],
+  '2026-11-13': [SPRINT('8')], '2026-11-14': [ROW], '2026-11-15': [],
+  '2026-11-16': [MON({ n: '2 x 4', piece: '500m', rest: '5min', rate: 'RP', notes: '10 min in between sets. Distance: 16k' })],
+  '2026-11-17': [UT2('18k', '36k'), GYM(1)], '2026-11-18': [THRESH, RUN], '2026-11-19': [UT2('18k', '36k'), GYM(2)],
+  '2026-11-20': [SPRINT('4')], '2026-11-21': [{ type: 'erg', label: 'Provinces Indoor', note: 'Provinces Indoor', blocks: [{ piece: '2K Trial' }] }], '2026-11-22': [],
+  '2026-11-23': [MON({ n: '8', piece: '6min', rest: '4min', rate: '24/26', notes: '3min @24, 3min @26. Distance: 16k' })],
+  '2026-11-24': [UT2('22k', '44k'), GYM(1)],
+  '2026-11-25': [ERGO({ n: '4', piece: '12min', rest: '5min', rate: '22/24', notes: '6min @22, 6min @24. Threshold. Distance: 20k' }), RUN],
+  '2026-11-26': [UT2('22k', '44k'), GYM(2)], '2026-11-27': [SPRINT('8')], '2026-11-28': [ROW], '2026-11-29': []
+} };
+// A weights plan is { id, name, exercises: [{ name, sets, reps }], deleted?, sample? }. A deleted plan stays on the sessions that already use it.
+let PLANS = [];
+// Placeholder examples only, added and removed by buttons in Admin view. Dates are relative to today.
+const SAMPLE_SESSIONS = () => [
+  { id: 's1', date: addDays(-1), time: '06:30', period: 'morning', type: 'erg', limit: 20, signups: [{ member: 'liam' }, { member: 'sean' }, { member: 'glen' }] },
+  { id: 's2', date: addDays(0), time: '06:30', period: 'morning', type: 'erg', limit: 4, blocks: [{ n: '6', piece: '2k', rest: '5min', rate: '26' }], signups: [{ member: 'artur' }, { member: 'daniel' }, { member: 'sean' }, { member: 'liam' }, { member: 'luke', bike: true }] },
+  { id: 's3', date: addDays(0), time: '18:00', period: 'evening', type: 'weights', limit: 20, planId: 'p-ex', signups: [{ member: 'eoin' }, { member: 'rowan' }, { member: 'bill' }] },
+  { id: 's4', date: addDays(1), time: '07:00', period: 'morning', type: 'run', signups: [{ member: 'sq' }, { member: 'ian' }, { member: 'adam' }, { member: 'glen' }, { member: 'bill' }, { member: 'luke' }] },
+  { id: 's5', date: addDays(2), time: '18:30', period: 'evening', type: 'erg', limit: 20, signups: [] },
+  { id: 's6', date: addDays(0), time: '08:00', period: 'morning', type: 'weights', limit: 20, signups: [{ member: 'eoin' }] }
+].map(s => ({ ...s, sample: true }));
+const SAMPLE_PLANS = () => [{ id: 'p-ex', name: 'Example plan', sample: true, exercises: [
+  { name: 'Squat', sets: '4', reps: '8' }, { name: 'Bench press', sets: '4', reps: '8' }, { name: 'Bent-over row', sets: '3', reps: '10' }] }];
+/* ===== END DATA BLOCK ===== */
+
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+const fmt = s => s.split('-').reverse().join('/');
+const dayName = s => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(s + 'T00:00:00').getDay()];
+
+function stats(s) {   // bike riders are not counted in the limit
+  const bike = s.signups.filter(x => x.bike).length, n = s.signups.length - bike;
+  const full = s.type !== 'run' && n >= s.limit;
+  let text = s.type === 'run' ? `${n} going` : `${n} of ${s.limit}`;
+  const bikeFull = s.type === 'erg' && bike >= CONFIG.bikeLimit;
+  if (s.type === 'erg' && bike) text += `, plus ${bike} of ${CONFIG.bikeLimit} on bike`;
+  return { n, bike, full, bikeFull, text };
+}
+function group(sessions, today) {   // a session stays upcoming for the whole of its day
+  const by = (list, dir) => {
+    const m = {};
+    [...list].sort((a, b) => dir * ((a.date + a.time) < (b.date + b.time) ? -1 : 1)).forEach(s => (m[s.date] = m[s.date] || []).push(s));
+    return Object.keys(m).sort().map(date => ({ date, items: m[date] }));
+  };
+  return {
+    upcoming: by(sessions.filter(s => s.date >= today), 1),
+    history: by(sessions.filter(s => s.date < today), 1).reverse().map(g => ({ date: g.date, items: [...g.items].reverse() }))
+  };
+}
+
+/* Member sign-up rules. Each action returns null on success, or the reason it was refused. */
+const find = (sessions, id) => sessions.find(x => x.id === id);
+const clash = (sessions, s, m) => s.type !== 'run' && sessions.some(o => o.id !== s.id && o.type !== 'run' &&
+  o.date === s.date && o.period === s.period && o.signups.some(x => x.member === m));   // runs are exempt
+function join(sessions, id, m, bike) {
+  const s = find(sessions, id);
+  if (s.signups.some(x => x.member === m)) return 'Already signed up.';
+  if (clash(sessions, s, m)) return `You can only be in one ${s.period} session at a time.`;
+  if (bike) { if (s.type !== 'erg') return 'Only erg sessions have on bike.'; if (stats(s).bikeFull) return 'Bikes full'; }
+  else if (stats(s).full) return 'Session full';   // on bike stays open when full
+  s.signups.push(bike ? { member: m, bike: true } : { member: m });
+  return null;
+}
+function leave(sessions, id, m) { const s = find(sessions, id); s.signups = s.signups.filter(x => x.member !== m); return null; }
+function toggleBike(sessions, id, m) {   // keeps the person's place in the join order
+  const s = find(sessions, id), x = s.signups.find(y => y.member === m);
+  if (!x || s.type !== 'erg') return 'Not available.';
+  if (x.bike && stats(s).full) return 'Session full';
+  if (!x.bike && stats(s).bikeFull) return 'Bikes full';
+  x.bike = !x.bike;
+  return null;
+}
+
+/* Admin rules. */
+function parseDate(t) {   // DD/MM/YYYY, or YYYY-MM-DD from the calendar picker, to YYYY-MM-DD, or null
+  t = String(t).trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t), m = iso ? [, iso[3], iso[2], iso[1]] : /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t); if (!m) return null;
+  const d = +m[1], mo = +m[2], y = +m[3], dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? `${y}-${pad(mo)}-${pad(d)}` : null;
+}
+function parseTime(t) {   // 17:00 or 17.00 (also 7:00 or 7.00), 24-hour, or null
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t).trim());
+  return m && +m[1] <= 23 && +m[2] <= 59 ? `${pad(+m[1])}:${m[2]}` : null;
+}
+const periodOf = t => (t <= '12:00' ? 'morning' : 'evening');   // 12:00 or earlier is morning, later is evening
+const FIELDS = ['n', 'piece', 'rest', 'rate', 'notes'], MAXLEN = { n: 20, piece: 40, rest: 40, rate: 40, notes: 300 };
+function cleanBlocks(list) {   // trims, cuts to length, drops empty fields and empty blocks
+  return (list || []).map(b => { const o = {}; FIELDS.forEach(k => { const t = String(b[k] || '').trim().slice(0, MAXLEN[k]); if (t) o[k] = t; }); return o; })
+    .filter(o => Object.keys(o).length);
+}
+function blockLine(b) {   // for example "6 x 2k, 5min Rest, Rate 26"
+  const p = b.n && b.piece ? `${b.n} x ${b.piece}` : b.n ? `${b.n} pieces` : b.piece || '';
+  return [p, b.rest && `${b.rest} Rest`, b.rate && `Rate ${b.rate}`].filter(Boolean).join(', ');
+}
+function validate(f, defLimit) {   // a session needs only a date, a start time and a type
+  const date = parseDate(f.date); if (!date) return { error: 'Pick a date.' };
+  const time = parseTime(f.time); if (!time) return { error: 'Enter the start time as HH:MM or HH.MM, 24-hour, for example 17:00 or 17.00.' };
+  if (!TYPES[f.type]) return { error: 'Choose a type.' };
+  const v = { date, time, period: periodOf(time), type: f.type };
+  const blocks = f.type === 'erg' ? cleanBlocks(f.blocks) : []; if (blocks.length) v.blocks = blocks;   // pieces are for erg only
+  if (f.type === 'weights' && f.plan) v.planId = f.plan;   // a plan is for weights only
+  const note = String(f.note || '').trim().slice(0, 300); if (note) v.note = note;   // optional on every type
+  if (f.tt) v.tt = f.tt;
+  if (f.type !== 'run') {
+    const l = f.limit === '' || f.limit == null ? defLimit : Number(f.limit);
+    if (!Number.isInteger(l) || l < 1) return { error: 'The limit must be a whole number, 1 or more.' };
+    v.limit = l;
+  }
+  return { value: v };
+}
+let seq = 0;
+function saveSession(sessions, v, id) {   // creates, or edits in place and keeps the sign-ups. Lowering the limit never removes anyone.
+  let s = id && find(sessions, id);
+  if (!s) { s = { id: 'n' + (++seq), signups: [] }; sessions.push(s); }
+  Object.assign(s, v); delete s.sample; if (!v.blocks) delete s.blocks; if (!v.planId) delete s.planId; if (!v.note) delete s.note;
+  if (v.type === 'run') delete s.limit;
+  if (v.type !== 'erg') s.signups.forEach(x => { delete x.bike; });
+  return s;
+}
+function removeSession(sessions, id) { const i = sessions.findIndex(x => x.id === id); if (i >= 0) sessions.splice(i, 1); }
+const dropSamples = list => list.filter(s => !s.sample);
+const loadSamples = list => dropSamples(list).concat(SAMPLE_SESSIONS());
+
+/* Weights plans: a name and one flat list of exercises, each with sets and reps. */
+function cleanExercises(list) {   // blank rows are ignored
+  return (list || []).map(x => { const o = { name: String(x.name || '').trim().slice(0, 60), sets: String(x.sets || '').trim().slice(0, 10), reps: String(x.reps || '').trim().slice(0, 20) };
+    const n = String(x.notes || '').replace(/\s+/g, ' ').trim().slice(0, 150); if (n) o.notes = n; return o; })
+    .filter(x => x.name || x.sets || x.reps || x.notes);
+}
+const setsReps = x => x.sets && x.reps ? `${x.sets} x ${x.reps}` : x.sets ? `${x.sets} sets` : x.reps ? `${x.reps} reps` : '';
+function validatePlan(f) {
+  const name = String(f.name || '').trim().slice(0, 60); if (!name) return { error: 'Give the plan a name.' };
+  const exercises = cleanExercises(f.exercises);
+  if (exercises.some(x => !x.name)) return { error: 'Each exercise needs a name.' };
+  return exercises.length ? { value: { name, exercises } } : { error: 'Add at least one exercise.' };
+}
+let pseq = 0;
+function savePlan(plans, v, id) {   // creates, or edits in place; sessions using the plan see the change
+  let p = id && plans.find(x => x.id === id);
+  if (!p) { p = { id: 'p' + (++pseq) }; plans.push(p); }
+  Object.assign(p, v); delete p.sample; return p;
+}
+function deletePlan(plans, id) { const p = plans.find(x => x.id === id); if (p) p.deleted = true; }   // stays on sessions that use it
+const planOptions = (plans, current) => plans.filter(p => !p.deleted || p.id === current);   // a deleted plan can't be picked again
+const loadPlanSamples = plans => plans.some(p => p.id === 'p-ex') ? plans : plans.concat(SAMPLE_PLANS());
+const keepUsedPlans = (plans, sessions) => plans.filter(p => !p.sample || sessions.some(s => s.planId === p.id));
+
+/* Reading a plan from a file: the exercise name, sets, reps and any coach's notes are kept. Weights are left out. Rows are arrays of cell text. */
+const cleanName = t => String(t).replace(/^\s*(?:[A-Za-z]?\d+[.)]?|[-•*])\s+/, '').replace(/[\s:,\-–]+$/, '').trim();
+const noteOf = t => String(t || '').replace(/\s+/g, ' ').trim().replace(/^reps?\b/i, '').replace(/^[\s,;:\-–]+/, '')   // drops a weight at the start, such as "@ 80kg" or "75%"
+  .replace(/^@?\s*\d+(\.\d+)?\s*(kg|kgs|lbs?|%)(\s*(of\s*)?(1rm|max))?/i, '').replace(/^(bw|bodyweight)\b/i, '').replace(/^[\s,;:\-–()]+|[\s,;()]+$/g, '').trim();
+function parseLine(t) {   // "Squat 4 x 8", "Bench press: 3 sets of 10", "Row 3 10", "Plank 3x30s", "Lunge 3 x 10 each leg"
+  t = String(t).replace(/\s+/g, ' ').trim();
+  const m = /^(.*?[A-Za-z].*?)[\s:,\-–]+(\d+)\s*(?:sets?\s*(?:of|x)?|[x×*X])\s*(\d+\s*(?:[-–\/]\s*\d+)?\s*(?:s|sec|secs)?\b|amrap|max)/i.exec(t)
+    || /^(.*?[A-Za-z].*?)\s+(\d+)\s+(\d+(?:\s*[-–]\s*\d+)?)$/.exec(t);
+  return m ? { name: m[1], sets: m[2], reps: m[3].replace(/\s/g, ''), notes: noteOf(t.slice(m[0].length)) } : null;
+}
+// Table headings. A sets column can also hold both, such as "Working sets" or "Sets x Reps" with "3 × 5" in it.
+const HEAD = { name: /^(exercises?|names?|movements?|lifts?)$/i, sets: /^(working\s+)?sets?(\s*(x|×|\/|&|and)\s*reps?)?$/i };
+const HEAD_MORE = { reps: /^reps?$/i, notes: /^(notes?|coach(es|'s|s)?'?\s*notes?|comments?|cues?|coaching\s*(cues?|points?|notes?))$/i, day: /^days?$/i };
+function splitSR(t) {   // "3 × 5 per side" gives sets 3, reps 5, extra "per side"; "4" gives sets 4; anything else, such as "2–3 ramp-up sets", gives null
+  t = String(t || '').replace(/\s+/g, ' ').trim();
+  const m = /^(\d+)\s*(?:sets?\s*(?:of|x)?|[x×*X])\s*(\d+\s*(?:[-–\/]\s*\d+)?\s*(?:s|sec|secs)?\b|amrap|max)(.*)$/i.exec(t);
+  return m ? { sets: m[1], reps: m[2].replace(/\s/g, ''), extra: noteOf(m[3]) } : /^\d+$/.test(t) ? { sets: t, reps: '', extra: '' } : null;
+}
+const joinNotes = (...a) => { const t = a.map(x => String(x || '').trim()).filter(x => x && !/^[—–-]+$/.test(x)).join('. '); return t.charAt(0).toUpperCase() + t.slice(1); };
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const dayOf = t => { const w = (/^[a-z]+/i.exec(String(t || '').trim()) || [''])[0].toLowerCase(); return w.length >= 3 ? DAYS.find(d => d.toLowerCase().startsWith(w)) || null : null; };
+// Gym plans are split by day: everything under "Tuesday" is one plan called Tuesday, and so on. A sheet named after a day counts too.
+// With no day headings anywhere, a line like "GYM 1" or "Day 1" starts a plan instead, and each sheet is its own plan.
+const PLAN_HEADING = /^(gym|day|plan|session|workout|programm?e|program|lifting|strength|upper|lower|push|pull|legs|full[ -]?body|weights)\b/i;
+function parsePlans(sections) {   // sections: [{ name (sheet name or ''), rows }], gives [{ name, exercises }]
+  const plans = [];
+  sections.forEach(sec => {
+    let cur = null, cols = null;
+    const start = (name, day) => { cur = { name, day, exercises: [] }; plans.push(cur); };
+    const sheet = sec.name && !/^sheet\s*\d*$/i.test(sec.name) ? sec.name : '';
+    if (dayOf(sheet) && sheet.length <= 40) start(dayOf(sheet), true);
+    sec.rows.map(r => r.map(c => String(c ?? '').trim())).filter(r => r.some(Boolean)).forEach(r => {
+      if (Object.values(HEAD).every(re => r.some(c => re.test(c)))) {   // a heading row; a day name in it, such as "Tuesday | Exercise | Sets", starts that day
+        cols = Object.fromEntries(Object.entries({ ...HEAD, ...HEAD_MORE }).map(([k, re]) => [k, r.findIndex(c => re.test(c))]));
+        const d = r.map(dayOf).find(Boolean); if (d && cols.day < 0) start(d, true);
+        return;
+      }
+      const c = r.filter(Boolean); let x = null;
+      if (cols) {   // inside a table only table rows count, so guidance text under it is ignored; other columns, such as weight or rest, are left out
+        const sr = cols.reps >= 0 ? (/^\d+$/.test(r[cols.sets] || '') || !r[cols.sets] ? { sets: r[cols.sets] || '', reps: r[cols.reps] || '', extra: '' } : splitSR(r[cols.sets])) : splitSR(r[cols.sets]);
+        if (sr && /[a-z]/i.test(r[cols.name] || '') && (sr.sets || /\d|amrap|max/i.test(sr.reps))) {   // warm-up rows like "2–3 ramp-up sets" and "—" rows are skipped
+          x = { name: r[cols.name], sets: sr.sets, reps: sr.reps, notes: joinNotes(sr.extra, cols.notes >= 0 ? r[cols.notes] : '') };
+          const d = cols.day >= 0 && dayOf(r[cols.day]); if (d && !(cur && cur.day && cur.name === d)) start(d, true);   // a Day column
+        }
+      }
+      else if (c.length >= 3 && /[a-z]/i.test(c[0]) && /^\d+$/.test(c[1]) && /\d|amrap|max/i.test(c[2])) x = { name: c[0], sets: c[1], reps: c[2], notes: noteOf(c.slice(3).join(', ')) };
+      else if (c.length <= 3) x = parseLine(c.join(' '));   // free text is a line or two; wider rows, such as a filled-in tracker, are not exercises
+      if (x) { if (!cur) start(sheet, false); cur.exercises.push(x); return; }
+      const t = c.join(' ').replace(/\s+/g, ' ');
+      if (c.length > 3 || t.length > 40) return;
+      if (dayOf(t)) start(dayOf(t), true);
+      else if (!(cur && cur.day) && c.length <= 2 && PLAN_HEADING.test(t)) start(t, false);   // inside a day, other headings don't split it
+    });
+  });
+  const byDay = plans.some(p => p.day && p.exercises.length);   // with day headings, anything not under a day is ignored
+  return plans.filter(p => !byDay || p.day)
+    .map(p => ({ name: p.name.slice(0, 60), exercises: cleanExercises(p.exercises.map(x => ({ ...x, name: cleanName(x.name) }))).filter(x => x.name).slice(0, 50) }))
+    .filter(p => p.exercises.length).slice(0, 10);
+}
+const parseRows = rows => parsePlans([{ name: '', rows }]).flatMap(p => p.exercises).slice(0, 50);
+function pdfLines(items) {   // PDF text pieces to rows: same height means the same line, close pieces join into one cell
+  const it = items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str.trim(), x: i.transform[4], y: i.transform[5], w: i.width || 0 }))
+    .sort((a, b) => b.y - a.y || a.x - b.x), lines = [];
+  it.forEach(i => { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) <= 2) l.items.push(i); else lines.push({ y: i.y, items: [i] }); });
+  return lines.map(l => l.items.sort((a, b) => a.x - b.x).reduce((cells, i, k, a) => {
+    if (k && i.x - (a[k - 1].x + a[k - 1].w) < 4) cells[cells.length - 1] += ' ' + i.s; else cells.push(i.s); return cells; }, []));
+}
+
+/* Timetable: what the PDF lists for a date, and what "Use this" puts into the add form. */
+const ttFor = (tt, date) => (tt.days[date] || []).map((e, i) => ({ ...e, key: date + '#' + i }));
+const ttHas = (tt, date) => Object.prototype.hasOwnProperty.call(tt.days, date);
+// The recommended plan for a date is the newest plan named after that weekday, such as "Tuesday" or "Tuesday - GYM 1".
+const recommendPlan = (plans, iso) => iso ? [...plans].reverse().find(p => !p.deleted && dayOf(p.name) === dayName(iso)) || null : null;
+function ttFill(e, plans) {   // the admin still adds the start time
+  const p = e.plan && (plans.find(x => !x.deleted && x.name.trim().toLowerCase() === e.plan.toLowerCase()) || recommendPlan(plans, e.key.split('#')[0]));
+  return { type: e.type, blocks: e.blocks || [], planId: p ? p.id : '', note: e.note || (e.plan && !p ? e.plan : ''), tt: e.key };
+}
+const ttSummary = e => e.blocks ? e.blocks.map(blockLine).join('; ') : e.note || (e.plan ? 'Weights plan ' + e.plan : '');
+
+/* The home screen's workout of the day is the pieces of today's erg sessions, in start-time order. */
+const todaysWork = (sessions, today) => sessions.filter(s => s.date === today && s.type === 'erg' && s.blocks && s.blocks.length)
+  .sort((a, b) => a.time < b.time ? -1 : 1);
+// What the home box shows: today's erg sessions with pieces, then today's timetable erg pieces not yet added as a session.
+const wodItems = (sessions, tt, today) => todaysWork(sessions, today).map(s => ({ label: s.time, blocks: s.blocks }))
+  .concat(ttFor(tt, today).filter(e => e.type === 'erg' && e.blocks && !sessions.some(s => s.tt === e.key)).map(e => ({ label: e.label + ', from the timetable', blocks: e.blocks })));
+if (typeof module !== 'undefined') module.exports = { stats, group, fmt, dayName, ymd, clash, join, leave, toggleBike, parseDate, parseTime, periodOf,
+  cleanBlocks, blockLine, validate, saveSession, removeSession, dropSamples, loadSamples, todaysWork, wodItems,
+  cleanExercises, setsReps, validatePlan, savePlan, deletePlan, planOptions, loadPlanSamples, keepUsedPlans,
+  TIMETABLE, ttFor, ttHas, ttFill, ttSummary, recommendPlan, parseLine, parseRows, parsePlans, pdfLines };
+
+if (typeof document !== 'undefined') {
+  let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' (draft is the plan) or a session id
+  const $ = id => document.getElementById(id), root = document.documentElement, me = CONFIG.me;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nameOf = id => MEMBERS.find(m => m.id === id).name;
+  const btn = (act, s, text, extra = '') => `<button type="button" ${extra} data-act="${act}" data-id="${s.id}">${text}</button>`;
+  const opt = (val, label, cur) => `<option value="${val}"${val === cur ? ' selected' : ''}>${label}</option>`;
+  const blocksHtml = bl => bl && bl.length ? `<div class="blocks">${bl.map(b => `<div class="bl">${blockLine(b) ? `<b>${esc(blockLine(b))}</b>` : ''}${b.notes ? `<span>${esc(b.notes)}</span>` : ''}</div>`).join('')}</div>` : '';
+  const blockForm = (b = {}) => `<div class="blk"><div class="bg">
+    <label class="f">No. of pieces<input class="b-n" value="${esc(b.n || '')}" maxlength="${MAXLEN.n}" placeholder="3 or 6" autocomplete="off"></label>
+    <label class="f">Piece<input class="b-piece" value="${esc(b.piece || '')}" maxlength="${MAXLEN.piece}" placeholder="500m or 10 mins" autocomplete="off"></label>
+    <label class="f">Rest<input class="b-rest" value="${esc(b.rest || '')}" maxlength="${MAXLEN.rest}" placeholder="2 mins" autocomplete="off"></label>
+    <label class="f">Rate<input class="b-rate" value="${esc(b.rate || '')}" maxlength="${MAXLEN.rate}" placeholder="22, 28 or RP" autocomplete="off"></label></div>
+    <label class="f">Notes<input class="b-notes" value="${esc(b.notes || '')}" maxlength="${MAXLEN.notes}" autocomplete="off"></label>
+    <button class="sm" type="button" data-act="rmblock">Remove</button></div>`;
+  const readBlocks = f => [...f.querySelectorAll('.blk')].map(el => Object.fromEntries(FIELDS.map(k => [k, el.querySelector('.b-' + k).value])));
+  const exForm = (x = {}) => `<div class="blk"><div class="xg">
+    <label class="f">Exercise<input class="x-name" value="${esc(x.name || '')}" maxlength="60" autocomplete="off"></label>
+    <label class="f">Sets<input class="x-sets" value="${esc(x.sets || '')}" maxlength="10" autocomplete="off"></label>
+    <label class="f">Reps<input class="x-reps" value="${esc(x.reps || '')}" maxlength="20" autocomplete="off"></label></div>
+    <label class="f">Notes (optional)<input class="x-notes" value="${esc(x.notes || '')}" maxlength="150" autocomplete="off"></label>
+    <button class="sm" type="button" data-act="rmblock">Remove</button></div>`;
+  const readEx = f => [...f.querySelectorAll('.blk')].map(el => ({ name: el.querySelector('.x-name').value, sets: el.querySelector('.x-sets').value, reps: el.querySelector('.x-reps').value, notes: el.querySelector('.x-notes').value }));
+  const pform = p => `<form class="form" data-kind="plan" data-id="${p.id || ''}">
+    <label class="f">Plan name<input id="f-pname" value="${esc(p.name || '')}" maxlength="60" autocomplete="off"></label>
+    <div class="tt"><label class="f">Fill from a file (PDF, Excel or CSV)<input type="file" id="f-pfile" accept=".pdf,.xlsx,.xls,.csv,application/pdf"></label>
+      <p id="f-pmsg" role="status">Each day in the file, such as Tuesday or Thursday, becomes its own plan. Exercise names, sets, reps and coach's notes are read. You can check and change them before saving.</p></div>
+    <div class="blocks-ed"><p class="label">Exercises</p><div class="blist">${(p.exercises || []).map(exForm).join('')}</div>${btn('addex', { id: '' }, 'Add exercise', 'class="sm"')}</div>
+    <p class="err" id="f-err" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save plan</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
+  const taken = name => PLANS.some(p => !p.deleted && p.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const mform = d => `<form class="form" data-kind="plans"><p class="label">Plans from ${esc(d.file)}</p>
+    <p class="mine">Found ${d.plans.length} plans. Check each one, then save them all.</p>
+    ${d.plans.map((p, i) => `<fieldset class="pgrp"><legend class="label">Plan ${i + 1}</legend>
+      <label class="f">Plan name<input class="p-name" value="${esc(p.name)}" maxlength="60" autocomplete="off"></label>
+      ${taken(p.name) ? `<p class="mine">A plan called ${esc(p.name)} already exists. Saving adds a second one, so you may want to rename this.</p>` : ''}
+      <div class="blocks-ed"><div class="blist">${p.exercises.map(exForm).join('')}</div>${btn('addex', { id: '' }, 'Add exercise', 'class="sm"')}</div>
+      ${btn('rmplan', { id: '' }, 'Leave this plan out', 'class="sm"')}</fieldset>`).join('')}
+    <p class="err" id="f-err" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save these plans</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
+  const plist = () => { const l = PLANS.filter(p => !p.deleted); return !l.length ? '' : `<p class="label">Weights plans</p><ul class="adm">${l.map(p => `<li><span>${esc(p.name)}</span><span class="acts">${btn('pedit', p, 'Edit', 'class="sm"')}${confirmDel === 'p' + p.id ? btn('pdelyes', p, 'Confirm delete', 'class="sm pri"') + btn('delno', { id: '' }, 'Cancel', 'class="sm"') : btn('pdel', p, 'Delete', 'class="sm"')}</span></li>`).join('')}</ul>`; };
+  const planHtml = id => { const p = PLANS.find(x => x.id === id); return !p ? '' : `<div class="plan"><span class="lbl">${esc(p.name)}</span><ul class="ex">${p.exercises.map(x => `<li><span>${esc(x.name)}${x.notes ? `<i>${esc(x.notes)}</i>` : ''}</span><b>${esc(setsReps(x))}</b></li>`).join('')}</ul></div>`; };
+  const ttHtml = iso => {
+    if (!iso) return '<p>Enter a date to see the timetable for that day.</p>';
+    if (!ttHas(TIMETABLE, iso)) return `<p>The timetable has nothing for ${fmt(iso)}. Add your own session above.</p>`;
+    const l = ttFor(TIMETABLE, iso);
+    if (!l.length) return `<p>${dayName(iso)} ${fmt(iso)} is Off in the timetable. You can still add your own session above.</p>`;
+    return `<p>From the timetable for ${dayName(iso)} ${fmt(iso)}. Pick one, then add the start time. Or fill in your own above.</p><ul>${l.map(e => `<li><div><b>${esc(e.label)}</b><span>${esc(ttSummary(e))}</span></div>${
+      SESSIONS.some(s => s.tt === e.key) ? '<em>Already added</em>' : `<button class="sm" type="button" data-act="usett" data-id="${e.key}">Use this</button>`}</li>`).join('')}</ul>`;
+  };
+  const planSelect = (iso, sel, keep) => { const r = recommendPlan(PLANS, iso);   // the day's plan is marked, and picked on a new session
+    return `<option value="">No plan</option>${planOptions(PLANS, keep).map(p => opt(p.id, esc(p.name) + (p.deleted ? ' (deleted)' : '') + (r && r.id === p.id ? ' (recommended)' : ''), sel)).join('')}`; };
+  function refreshPlan(iso) {   // a new date updates the mark; on a new session the pick follows it unless the admin chose another plan
+    const s = $('f-plan'); if (!s) return; const auto = !s.dataset.picked, cur = s.value;
+    s.innerHTML = planSelect(iso, auto ? (recommendPlan(PLANS, iso) || {}).id || '' : cur, cur);
+  }
+  const form = (v, id) => `<form class="form" data-id="${id || ''}">
+    <div class="two"><label class="f">Date<input id="f-date" type="date" lang="en-IE" value="${v.date}"></label>
+    <label class="f">Start time (24-hour)<input id="f-time" placeholder="HH:MM" value="${v.time}" inputmode="numeric" autocomplete="off"></label></div>
+    <div class="two"><label class="f">Type<select id="f-type">${Object.keys(TYPES).map(k => opt(k, TYPES[k], v.type)).join('')}</select></label>
+    <div class="f" id="f-limit-wrap"${v.type === 'run' ? ' hidden' : ''}><span id="f-limit-lbl">Limit</span>
+      <div class="lim" id="f-limit-show"><b id="f-limit-text">${v.limit}</b>${btn('chlimit', { id: '' }, 'Change', 'class="sm"')}</div>
+      <input id="f-limit" type="number" min="1" value="${v.limit}" aria-labelledby="f-limit-lbl" hidden></div></div>
+    <label class="f" id="f-plan-wrap"${v.type === 'weights' ? '' : ' hidden'}>Plan<select id="f-plan">${planSelect(v.date, id ? v.planId || '' : (recommendPlan(PLANS, v.date) || {}).id || '', v.planId)}</select></label>
+    <div class="blocks-ed" id="f-pieces"${v.type === 'erg' ? '' : ' hidden'}><p class="label">Pieces (all optional)</p><div class="blist">${(v.blocks || []).map(blockForm).join('')}</div>${btn('addblock', { id: '' }, 'Add pieces', 'class="sm"')}</div>
+    <label class="f">Note (optional)<textarea id="f-note" rows="2" maxlength="300">${esc(v.note || '')}</textarea></label>
+    ${id ? '' : `<div class="tt" id="f-tt">${ttHtml(parseDate(v.date))}</div><input type="hidden" id="f-ttkey" value="">`}
+    <p class="err" id="f-err" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
+  const panel = () => `<p class="label">Admin</p>
+    <div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}${btn('sample', { id: '' }, 'Load example sessions')}${btn('nosample', { id: '' }, 'Remove example sessions', SESSIONS.some(s => s.sample) ? '' : 'disabled')}</div>    ${editing === 'new' ? form({ date: ymd(new Date()), time: '', type: 'erg', limit: CONFIG.defaultLimit }) : ''}
+    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}
+    ${plist()}`;
+  const acts = s => {
+    const mine = s.signups.find(x => x.member === me), st = stats(s);
+    if (mine) return `<div class="acts">${btn('leave', s, 'Leave')}${s.type === 'erg' ? btn('bike', s, mine.bike ? 'Switch to rowing' : 'Switch to bike', (mine.bike ? st.full : st.bikeFull) ? 'disabled' : '') : ''}</div>`;
+    if (clash(SESSIONS, s, me)) return `<p class="note">You can only be in one ${s.period} session at a time.</p>`;
+    return `<div class="acts">${btn('join', s, 'Join', 'class="pri"' + (st.full ? ' disabled' : ''))}${s.type === 'erg' ? btn('joinbike', s, st.bikeFull ? 'Bikes full' : 'Join on bike', st.bikeFull ? 'disabled' : '') : ''}</div>`;
+  };
+  const who = x => { const t = esc(nameOf(x.member)) + (x.bike ? ' (bike)' : ''); return x.member === me ? `<b>${t}</b>` : t; };
+  const names = s => !adminOn ? `<p class="names"><span class="lbl">Signed up</span>${s.signups.length ? s.signups.map(who).join(', ') : 'No one yet'}</p>`
+    : `<div class="names"><span class="lbl">Signed up</span>${s.signups.length ? `<ul class="adm">${s.signups.map(x => `<li><span>${who(x)}</span><button class="sm" type="button" data-act="adminremove" data-id="${s.id}" data-m="${x.member}">Remove</button></li>`).join('')}</ul>` : 'No one yet'}</div>`;
+  const tools = s => `<div class="acts">${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
+  const card = (s, canAct) => { const st = stats(s); return `<li class="sess">
+    <div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
+    <div class="what"><div class="row"><h4>${TYPES[s.type]}</h4>${st.full ? '<span class="full">Session full</span>' : ''}${st.bikeFull ? '<span class="full">Bikes full</span>' : ''}</div>
+      ${s.note ? `<p class="detail">${esc(s.note)}</p>` : ''}${blocksHtml(s.blocks)}${s.type === 'weights' ? planHtml(s.planId) : ''}
+      <p class="count">${st.text}</p>
+      ${names(s)}
+      ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? CONFIG.defaultLimit, blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
+        : (canAct ? acts(s) : '') + (adminOn ? tools(s) : '')}</div></li>`; };
+  const wodHtml = today => { const l = wodItems(SESSIONS, TIMETABLE, today);
+    return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}</div>`).join('') : '<p class="none">No workout today</p>'; };
+  const render = () => {
+    const today = ymd(new Date()), groups = group(SESSIONS, today)[tab];
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+    $('adminbtn').textContent = adminOn ? 'Member view' : 'Admin view'; $('adminbtn').setAttribute('aria-pressed', adminOn);
+    $('admin').hidden = !adminOn; $('admin').innerHTML = adminOn ? panel() : '';
+    $('wod').innerHTML = wodHtml(today);
+    if (!SESSIONS.length) { $('list').innerHTML = `<p class="empty">No sessions yet.${adminOn ? '' : ' Use Admin view to add them.'}</p>`; return; }
+    const n = SESSIONS.filter(s => s.date >= today && s.signups.some(x => x.member === me)).length;
+    const mine = tab === 'upcoming' ? `<p class="mine">${n ? `You are signed up to ${n} upcoming session${n > 1 ? 's' : ''}.` : 'You are not signed up to any upcoming sessions.'}</p>` : '';
+    $('list').innerHTML = mine + (groups.length ? groups.map(g => `<section><h3>${g.date === today ? 'Today, ' : ''}${dayName(g.date)} ${fmt(g.date)}</h3><ul>${g.items.map(s => card(s, tab === 'upcoming')).join('')}</ul></section>`).join('')
+      : `<p class="empty">No ${tab === 'history' ? 'past' : 'upcoming'} sessions.</p>`);
+  };
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
+  $('who').textContent = nameOf(me) + (MEMBERS.find(m => m.id === me).admin ? ' (admin)' : '');
+  $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
+  $('adminbtn').onclick = () => { adminOn = !adminOn; editing = confirmDel = null; render(); };
+  const app = $('app');
+  app.addEventListener('click', e => {
+    if (e.target.dataset.tab) { tab = e.target.dataset.tab; return render(); }
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const { act, id, m } = b.dataset;
+    if (act === 'addblock') { const l = b.closest('form').querySelector('.blist'); l.insertAdjacentHTML('beforeend', blockForm()); l.lastElementChild.querySelector('input').focus(); return; }
+    if (act === 'usett') {   // fills the form from the timetable; everything stays editable
+      const [date] = id.split('#'), e = ttFor(TIMETABLE, date).find(x => x.key === id), v = ttFill(e, PLANS);
+      $('f-type').value = v.type; showFor(v.type);
+      b.closest('form').querySelector('#f-pieces .blist').innerHTML = v.blocks.map(blockForm).join('');
+      $('f-plan').value = v.planId; delete $('f-plan').dataset.picked; $('f-note').value = v.note; $('f-ttkey').value = v.tt;
+      $('f-tt').innerHTML = ttHtml(date);
+      $('f-tt').querySelector(`[data-id="${id}"]`).closest('li').querySelector('b').textContent = e.label + ' (picked)';
+      $('f-time').focus(); return;
+    }
+    if (act === 'chlimit') { $('f-limit-show').hidden = true; $('f-limit').hidden = false; $('f-limit').focus(); $('f-limit').select(); return; }
+    if (act === 'rmplan') { b.closest('.pgrp').remove(); if (!$('app').querySelector('.pgrp')) { editing = null; render(); } return; }
+    if (act === 'addex') { const l = (b.closest('.pgrp') || b.closest('form')).querySelector('.blist'); l.insertAdjacentHTML('beforeend', exForm()); l.lastElementChild.querySelector('input').focus(); return; }
+    if (act === 'rmblock') { b.closest('.blk').remove(); return; }   // typed values in the form stay as they are
+    ({ join: () => join(SESSIONS, id, me, false), joinbike: () => join(SESSIONS, id, me, true),
+       leave: () => leave(SESSIONS, id, me), bike: () => toggleBike(SESSIONS, id, me),
+       sample: () => { SESSIONS = loadSamples(SESSIONS); PLANS = loadPlanSamples(PLANS); },
+       nosample: () => { SESSIONS = dropSamples(SESSIONS); PLANS = keepUsedPlans(PLANS, SESSIONS); },
+       pnew: () => { editing = 'plan'; draft = { exercises: [{}] }; }, pedit: () => { editing = 'plan'; draft = PLANS.find(p => p.id === id); confirmDel = null; },
+       pdel: () => { confirmDel = 'p' + id; }, pdelyes: () => { deletePlan(PLANS, id); confirmDel = null; },
+       new: () => { editing = 'new'; }, edit: () => { editing = id; confirmDel = null; }, cancel: () => { editing = null; },
+       del: () => { confirmDel = id; }, delno: () => { confirmDel = null; },
+       delyes: () => { removeSession(SESSIONS, id); confirmDel = null; if (editing === id) editing = null; },
+       adminremove: () => leave(SESSIONS, id, m) })[act]();
+    render();
+  });
+  app.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, plan = f.dataset.kind === 'plan';
+    if (f.dataset.kind === 'plans') {   // several plans from one file are checked and then saved together
+      const gs = [...f.querySelectorAll('.pgrp')], rs = gs.map(g => validatePlan({ name: g.querySelector('.p-name').value, exercises: readEx(g) }));
+      const bad = rs.findIndex(r => r.error);
+      if (bad >= 0) { const p = $('f-err'); p.textContent = `${gs[bad].querySelector('.p-name').value.trim() || gs[bad].querySelector('legend').textContent}: ${rs[bad].error}`; p.hidden = false; return; }
+      rs.forEach(r => savePlan(PLANS, r.value, null)); editing = null; return render();
+    }
+    const r = plan ? validatePlan({ name: $('f-pname').value, exercises: readEx(f) })
+      : validate({ date: $('f-date').value, time: $('f-time').value, type: $('f-type').value, limit: $('f-limit').value, plan: $('f-plan').value, note: $('f-note').value, tt: $('f-ttkey') ? $('f-ttkey').value : '', blocks: readBlocks(f) }, CONFIG.defaultLimit);
+    if (r.error) { const p = $('f-err'); p.textContent = r.error; p.hidden = false; return; }
+    if (plan) savePlan(PLANS, r.value, f.dataset.id || null); else saveSession(SESSIONS, r.value, f.dataset.id || null);
+    editing = null; render();
+  });
+  function showFor(t) { $('f-limit-wrap').hidden = t === 'run'; $('f-pieces').hidden = t !== 'erg'; $('f-plan-wrap').hidden = t !== 'weights'; }   // limit for erg and weights, pieces for erg, plan for weights
+  app.addEventListener('change', e => {
+    if (e.target.id === 'f-type') showFor(e.target.value); if (e.target.id === 'f-pfile') readPlanFile(e.target);
+    if (e.target.id === 'f-plan') e.target.dataset.picked = '1';   // the admin chose, so a date change won't override it
+  });
+  const LIB = { xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js' };
+  const loadScript = src => new Promise((ok, no) => {   // libraries load only when a file is picked
+    const old = document.querySelector(`script[src="${src}"]`); if (old) return old.dataset.ready ? ok() : old.addEventListener('load', ok);
+    const s = document.createElement('script'); s.src = src; s.onload = () => { s.dataset.ready = '1'; ok(); }; s.onerror = () => { s.remove(); no(new Error('load')); };
+    document.head.appendChild(s);
+  });
+  async function fileRows(file) {
+    const buf = await file.arrayBuffer();
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+      await loadScript(LIB.pdfw); await loadScript(LIB.pdf);   // the worker part runs on the page itself, since a separate worker can't load here
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise, rows = [];
+      for (let i = 1; i <= Math.min(doc.numPages, 10); i++) rows.push(...pdfLines((await (await doc.getPage(i)).getTextContent()).items));
+      return [{ name: '', rows }];
+    }
+    await loadScript(LIB.xlsx);
+    const wb = XLSX.read(buf, { type: 'array' });
+    return wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }) }));
+  }
+  async function readPlanFile(input) {
+    const file = input.files[0], form = input.closest('form'), msg = $('f-pmsg'); if (!file) return;
+    if (file.size > 10e6) { msg.textContent = 'That file is over 10 MB. Pick a smaller one.'; input.value = ''; return; }
+    msg.textContent = `Reading ${file.name}...`;
+    try {
+      const plans = parsePlans(await fileRows(file)), base = file.name.replace(/\.[^.]+$/, '').slice(0, 56);
+      const kept = cleanExercises(readEx(form)), typed = $('f-pname').value.trim();   // what was already typed stays, blank rows go
+      if (!plans.length) msg.textContent = `No exercises with sets and reps were found in ${file.name}. Add them by hand below.`;
+      else if (plans.length === 1) {
+        const ex = plans[0].exercises;
+        form.querySelector('.blist').innerHTML = [...kept, ...ex].map(exForm).join('');
+        if (!typed) $('f-pname').value = plans[0].name || base;
+        msg.textContent = `Found ${ex.length} exercise${ex.length > 1 ? 's' : ''} in ${file.name}. Check them below, then save.`;
+      } else if (!form.dataset.id) {   // a new plan: show each plan found to check, then save them together
+        const list = plans.map((p, i) => ({ name: p.name || `${base} ${i + 1}`, exercises: p.exercises }));
+        if (typed || kept.length) list.unshift({ name: typed, exercises: kept });
+        editing = 'plans'; draft = { file: file.name, plans: list }; return render();
+      } else msg.textContent = `${file.name} has ${plans.length} plans in it. To make several plans, use Add plan instead of Edit.`;
+    } catch (err) {
+      msg.textContent = err.message === 'load' ? 'The file reader could not load. Check your connection and try again.'
+        : `Could not read ${file.name}. Use a PDF with real text (not a scan or photo), an Excel file or a CSV file.`;
+    }
+    input.value = '';   // so the same file can be picked again
+  }
+  app.addEventListener('input', e => {   // a new date shows that day's timetable and forgets any earlier pick
+    if (e.target.id === 'f-date') {
+      const iso = parseDate(e.target.value);
+      if ($('f-tt')) { $('f-tt').innerHTML = ttHtml(iso); $('f-ttkey').value = ''; refreshPlan(iso); }
+      else { const s = $('f-plan'), cur = s.value; s.innerHTML = planSelect(iso, cur, cur); }   // editing: only the mark moves
+    }
+  });
+  label(); render();
+}
+</script>
+
+</body>
+</html>

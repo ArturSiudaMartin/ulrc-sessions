@@ -1,0 +1,12 @@
+const {chromium}=require('playwright'),fs=require('fs');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:1400}});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body>'+fs.readFileSync('ulrc.html','utf8'));
+await p.click('#adminbtn');await p.click('text=Add plan');await p.click('text=Add exercise');
+await p.fill('.x-name >> nth=0','Bent-over row');await p.fill('.x-sets >> nth=0','4');await p.fill('.x-reps >> nth=0','8-10');
+const ov=await p.evaluate(()=>[...document.querySelectorAll('.blk')].map(el=>{const r=el.getBoundingClientRect(),i=el.querySelector('.x-reps').getBoundingClientRect();return [Math.round(r.right),Math.round(i.right)];}));
+console.log('exercise row right edge vs reps box right edge',JSON.stringify(ov),'page width',await p.evaluate(()=>document.documentElement.scrollWidth));
+await p.screenshot({path:'plan.png',clip:{x:0,y:0,width:390,height:700}});
+await p.click('text=Cancel');await p.click('text=Add session');
+await p.screenshot({path:'add.png',clip:{x:0,y:0,width:390,height:1100}});
+console.log('errors',errs);await b.close();})();
