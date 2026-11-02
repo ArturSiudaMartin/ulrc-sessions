@@ -1,0 +1,15 @@
+# Only the settings ULRC changes. `supabase config push` leaves everything not listed here as it is.
+project_id = "ulrc"
+
+[auth]
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enabled = true
+# There are no real email addresses, so nothing to confirm.
+enable_confirmations = false
+
+[auth.rate_limit]
+# Sign-ins and sign-ups per 5 minutes per IP address. The test project raises this so the tests can sign in many times.
+sign_in_sign_ups = "env(AUTH_SIGN_IN_LIMIT)"
