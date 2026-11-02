@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ULRC Sessions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 class="brand">ULRC</h1>
+    <div class="me">
+      <p>Signed in as <b id="who"></b></p>
+      <div class="btns">
+        <button id="adminbtn" type="button" aria-pressed="false" hidden></button>
+        <button id="theme" type="button"></button>
+      </div>
+    </div>
+  </header>
+  <div class="wod">
+    <p class="label">Workout of the day</p>
+    <div id="wod"></div>
+  </div>
+  <div class="panel" id="admin" hidden></div>
+  <div class="tabs" role="group" aria-label="Sessions view">
+    <button type="button" data-tab="upcoming" aria-pressed="true">Upcoming</button>
+    <button type="button" data-tab="history" aria-pressed="false">History</button>
+  </div>
+  <p class="err" id="msg" role="alert" hidden></p>
+  <div id="list"></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

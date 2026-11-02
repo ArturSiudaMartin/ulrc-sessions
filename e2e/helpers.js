@@ -1,0 +1,22 @@
+import { expect } from '@playwright/test';
+
+// Pins "today" to Monday 02/11/2026 in Dublin, so the November timetable checks don't depend on the real date.
+export const TODAY = '2026-11-02';
+export async function open(page, path = '/') {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.clock.setFixedTime(new Date(TODAY + 'T10:00:00Z'));
+  await page.goto(path);
+  await expect(page.locator('#who')).toHaveText('Artur (admin)');
+  return errs;
+}
+export const helpers = page => ({
+  btn: t => page.getByRole('button', { name: t, exact: true }),
+  list: () => page.locator('#list'),
+  submit: () => page.locator('form button[type=submit]').first().click(),
+  type: t => page.selectOption('#f-type', t),
+  on: v => page.fill('#f-date', v),
+  fillBlock: async (blk, o) => { for (const [k, v] of Object.entries(o)) await blk.locator('.b-' + k).fill(v); },
+  fillEx: async (blk, o) => { for (const [k, v] of Object.entries(o)) await blk.locator('.x-' + k).fill(v); },
+  admin: () => page.click('#adminbtn')
+});

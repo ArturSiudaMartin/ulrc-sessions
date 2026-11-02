@@ -1,0 +1,205 @@
+/* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
+import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN,
+  cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems } from './logic.js';
+import { fileRows } from './reader.js';
+
+export function start(store) {
+  let data = { me: {}, members: [], sessions: [], plans: [], timetable: { days: {} } };
+  let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
+  const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nameOf = id => (data.members.find(m => m.id === id) || { name: '' }).name;
+  const btn = (act, s, text, extra = '') => `<button type="button" ${extra} data-act="${act}" data-id="${s.id}">${text}</button>`;
+  const opt = (val, label, cur) => `<option value="${val}"${val === cur ? ' selected' : ''}>${label}</option>`;
+  const blocksHtml = bl => bl && bl.length ? `<div class="blocks">${bl.map(b => `<div class="bl">${blockLine(b) ? `<b>${esc(blockLine(b))}</b>` : ''}${b.notes ? `<span>${esc(b.notes)}</span>` : ''}</div>`).join('')}</div>` : '';
+  const blockForm = (b = {}) => `<div class="blk"><div class="bg">
+    <label class="f">No. of pieces<input class="b-n" value="${esc(b.n || '')}" maxlength="${MAXLEN.n}" placeholder="3 or 6" autocomplete="off"></label>
+    <label class="f">Piece<input class="b-piece" value="${esc(b.piece || '')}" maxlength="${MAXLEN.piece}" placeholder="500m or 10 mins" autocomplete="off"></label>
+    <label class="f">Rest<input class="b-rest" value="${esc(b.rest || '')}" maxlength="${MAXLEN.rest}" placeholder="2 mins" autocomplete="off"></label>
+    <label class="f">Rate<input class="b-rate" value="${esc(b.rate || '')}" maxlength="${MAXLEN.rate}" placeholder="22, 28 or RP" autocomplete="off"></label></div>
+    <label class="f">Notes<input class="b-notes" value="${esc(b.notes || '')}" maxlength="${MAXLEN.notes}" autocomplete="off"></label>
+    <button class="sm" type="button" data-act="rmblock">Remove</button></div>`;
+  const readBlocks = f => [...f.querySelectorAll('.blk')].map(el => Object.fromEntries(FIELDS.map(k => [k, el.querySelector('.b-' + k).value])));
+  const exForm = (x = {}) => `<div class="blk"><div class="xg">
+    <label class="f">Exercise<input class="x-name" value="${esc(x.name || '')}" maxlength="60" autocomplete="off"></label>
+    <label class="f">Sets<input class="x-sets" value="${esc(x.sets || '')}" maxlength="10" autocomplete="off"></label>
+    <label class="f">Reps<input class="x-reps" value="${esc(x.reps || '')}" maxlength="20" autocomplete="off"></label></div>
+    <label class="f">Notes (optional)<input class="x-notes" value="${esc(x.notes || '')}" maxlength="150" autocomplete="off"></label>
+    <button class="sm" type="button" data-act="rmblock">Remove</button></div>`;
+  const readEx = f => [...f.querySelectorAll('.blk')].map(el => ({ name: el.querySelector('.x-name').value, sets: el.querySelector('.x-sets').value, reps: el.querySelector('.x-reps').value, notes: el.querySelector('.x-notes').value }));
+  const pform = p => `<form class="form" data-kind="plan" data-id="${p.id || ''}">
+    <label class="f">Plan name<input id="f-pname" value="${esc(p.name || '')}" maxlength="60" autocomplete="off"></label>
+    <div class="tt"><label class="f">Fill from a file (PDF, Excel or CSV)<input type="file" id="f-pfile" accept=".pdf,.xlsx,.xls,.csv,application/pdf"></label>
+      <p id="f-pmsg" role="status">Each day in the file, such as Tuesday or Thursday, becomes its own plan. Exercise names, sets, reps and coach's notes are read. You can check and change them before saving.</p></div>
+    <div class="blocks-ed"><p class="label">Exercises</p><div class="blist">${(p.exercises || []).map(exForm).join('')}</div>${btn('addex', { id: '' }, 'Add exercise', 'class="sm"')}</div>
+    <p class="err" id="f-err" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save plan</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
+  const taken = name => data.plans.some(p => !p.deleted && p.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const mform = d => `<form class="form" data-kind="plans"><p class="label">Plans from ${esc(d.file)}</p>
+    <p class="mine">Found ${d.plans.length} plans. Check each one, then save them all.</p>
+    ${d.plans.map((p, i) => `<fieldset class="pgrp"><legend class="label">Plan ${i + 1}</legend>
+      <label class="f">Plan name<input class="p-name" value="${esc(p.name)}" maxlength="60" autocomplete="off"></label>
+      ${taken(p.name) ? `<p class="mine">A plan called ${esc(p.name)} already exists. Saving adds a second one, so you may want to rename this.</p>` : ''}
+      <div class="blocks-ed"><div class="blist">${p.exercises.map(exForm).join('')}</div>${btn('addex', { id: '' }, 'Add exercise', 'class="sm"')}</div>
+      ${btn('rmplan', { id: '' }, 'Leave this plan out', 'class="sm"')}</fieldset>`).join('')}
+    <p class="err" id="f-err" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save these plans</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
+  const plist = () => { const l = data.plans.filter(p => !p.deleted); return !l.length ? '' : `<p class="label">Weights plans</p><ul class="adm">${l.map(p => `<li><span>${esc(p.name)}</span><span class="acts">${btn('pedit', p, 'Edit', 'class="sm"')}${confirmDel === 'p' + p.id ? btn('pdelyes', p, 'Confirm delete', 'class="sm pri"') + btn('delno', { id: '' }, 'Cancel', 'class="sm"') : btn('pdel', p, 'Delete', 'class="sm"')}</span></li>`).join('')}</ul>`; };
+  const planHtml = id => { const p = data.plans.find(x => x.id === id); return !p ? '' : `<div class="plan"><span class="lbl">${esc(p.name)}</span><ul class="ex">${p.exercises.map(x => `<li><span>${esc(x.name)}${x.notes ? `<i>${esc(x.notes)}</i>` : ''}</span><b>${esc(setsReps(x))}</b></li>`).join('')}</ul></div>`; };
+  const ttHtml = iso => {
+    const tt = data.timetable;
+    if (!iso) return '<p>Enter a date to see the timetable for that day.</p>';
+    if (!ttHas(tt, iso)) return `<p>The timetable has nothing for ${fmt(iso)}. Add your own session above.</p>`;
+    const l = ttFor(tt, iso);
+    if (!l.length) return `<p>${dayName(iso)} ${fmt(iso)} is Off in the timetable. You can still add your own session above.</p>`;
+    return `<p>From the timetable for ${dayName(iso)} ${fmt(iso)}. Pick one, then add the start time. Or fill in your own above.</p><ul>${l.map(e => `<li><div><b>${esc(e.label)}</b><span>${esc(ttSummary(e))}</span></div>${
+      data.sessions.some(s => s.tt === e.key) ? '<em>Already added</em>' : `<button class="sm" type="button" data-act="usett" data-id="${e.key}">Use this</button>`}</li>`).join('')}</ul>`;
+  };
+  const planSelect = (iso, sel, keep) => { const r = recommendPlan(data.plans, iso);   // the day's plan is marked, and picked on a new session
+    return `<option value="">No plan</option>${planOptions(data.plans, keep).map(p => opt(p.id, esc(p.name) + (p.deleted ? ' (deleted)' : '') + (r && r.id === p.id ? ' (recommended)' : ''), sel)).join('')}`; };
+  function refreshPlan(iso) {   // a new date updates the mark; on a new session the pick follows it unless the admin chose another plan
+    const s = $('f-plan'); if (!s) return; const auto = !s.dataset.picked, cur = s.value;
+    s.innerHTML = planSelect(iso, auto ? (recommendPlan(data.plans, iso) || {}).id || '' : cur, cur);
+  }
+  const form = (v, id) => `<form class="form" data-id="${id || ''}" novalidate>
+    <div class="two"><label class="f">Date<input id="f-date" type="date" lang="en-IE" value="${v.date}"></label>
+    <label class="f">Start time (24-hour)<input id="f-time" placeholder="HH:MM" value="${v.time}" inputmode="numeric" autocomplete="off"></label></div>
+    <div class="two"><label class="f">Type<select id="f-type">${Object.keys(TYPES).map(k => opt(k, TYPES[k], v.type)).join('')}</select></label>
+    <div class="f" id="f-limit-wrap"${v.type === 'run' ? ' hidden' : ''}><span id="f-limit-lbl">Limit</span>
+      <div class="lim" id="f-limit-show"><b id="f-limit-text">${v.limit}</b>${btn('chlimit', { id: '' }, 'Change', 'class="sm"')}</div>
+      <input id="f-limit" type="number" min="1" value="${v.limit}" aria-labelledby="f-limit-lbl" hidden></div></div>
+    <label class="f" id="f-plan-wrap"${v.type === 'weights' ? '' : ' hidden'}>Plan<select id="f-plan">${planSelect(v.date, id ? v.planId || '' : (recommendPlan(data.plans, v.date) || {}).id || '', v.planId)}</select></label>
+    <div class="blocks-ed" id="f-pieces"${v.type === 'erg' ? '' : ' hidden'}><p class="label">Pieces (all optional)</p><div class="blist">${(v.blocks || []).map(blockForm).join('')}</div>${btn('addblock', { id: '' }, 'Add pieces', 'class="sm"')}</div>
+    <label class="f">Note (optional)<textarea id="f-note" rows="2" maxlength="300">${esc(v.note || '')}</textarea></label>
+    ${id ? '' : `<div class="tt" id="f-tt">${ttHtml(parseDate(v.date))}</div><input type="hidden" id="f-ttkey" value="">`}
+    <p class="err" id="f-err" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
+  const panel = () => `<p class="label">Admin</p>
+    <div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}</div>
+    ${editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: CONFIG.defaultLimit }) : ''}
+    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}
+    ${plist()}`;
+  const acts = s => {
+    const mine = s.signups.find(x => x.member === me()), st = stats(s);
+    if (mine) return `<div class="acts">${btn('leave', s, 'Leave')}${s.type === 'erg' ? btn('bike', s, mine.bike ? 'Switch to rowing' : 'Switch to bike', (mine.bike ? st.full : st.bikeFull) ? 'disabled' : '') : ''}</div>`;
+    if (clash(data.sessions, s, me())) return `<p class="note">You can only be in one ${s.period} session at a time.</p>`;
+    return `<div class="acts">${btn('join', s, 'Join', 'class="pri"' + (st.full ? ' disabled' : ''))}${s.type === 'erg' ? btn('joinbike', s, st.bikeFull ? 'Bikes full' : 'Join on bike', st.bikeFull ? 'disabled' : '') : ''}</div>`;
+  };
+  const who = x => { const t = esc(nameOf(x.member)) + (x.bike ? ' (bike)' : ''); return x.member === me() ? `<b>${t}</b>` : t; };
+  const names = s => !adminOn ? `<p class="names"><span class="lbl">Signed up</span>${s.signups.length ? s.signups.map(who).join(', ') : 'No one yet'}</p>`
+    : `<div class="names"><span class="lbl">Signed up</span>${s.signups.length ? `<ul class="adm">${s.signups.map(x => `<li><span>${who(x)}</span><button class="sm" type="button" data-act="adminremove" data-id="${s.id}" data-m="${x.member}">Remove</button></li>`).join('')}</ul>` : 'No one yet'}</div>`;
+  const tools = s => `<div class="acts">${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
+  const card = (s, canAct) => { const st = stats(s); return `<li class="sess">
+    <div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
+    <div class="what"><div class="row"><h4>${TYPES[s.type]}</h4>${st.full ? '<span class="full">Session full</span>' : ''}${st.bikeFull ? '<span class="full">Bikes full</span>' : ''}</div>
+      ${s.note ? `<p class="detail">${esc(s.note)}</p>` : ''}${blocksHtml(s.blocks)}${s.type === 'weights' ? planHtml(s.planId) : ''}
+      <p class="count">${st.text}</p>
+      ${names(s)}
+      ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? CONFIG.defaultLimit, blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
+        : (canAct ? acts(s) : '') + (adminOn ? tools(s) : '')}</div></li>`; };
+  const wodHtml = day => { const l = wodItems(data.sessions, data.timetable, day);
+    return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}</div>`).join('') : '<p class="none">No workout today</p>'; };
+  const render = () => {
+    const day = today(), groups = group(data.sessions, day)[tab];
+    $('who').textContent = data.me.name + (data.me.admin ? ' (admin)' : '');
+    $('adminbtn').hidden = !data.me.admin; adminOn = adminOn && !!data.me.admin;
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+    $('adminbtn').textContent = adminOn ? 'Member view' : 'Admin view'; $('adminbtn').setAttribute('aria-pressed', adminOn);
+    $('admin').hidden = !adminOn; $('admin').innerHTML = adminOn ? panel() : '';
+    $('wod').innerHTML = wodHtml(day);
+    if (!data.sessions.length) { $('list').innerHTML = '<p class="empty">No sessions yet.</p>'; return; }
+    const n = data.sessions.filter(s => s.date >= day && s.signups.some(x => x.member === me())).length;
+    const mine = tab === 'upcoming' ? `<p class="mine">${n ? `You are signed up to ${n} upcoming session${n > 1 ? 's' : ''}.` : 'You are not signed up to any upcoming sessions.'}</p>` : '';
+    $('list').innerHTML = mine + (groups.length ? groups.map(g => `<section><h3>${g.date === day ? 'Today, ' : ''}${dayName(g.date)} ${fmt(g.date)}</h3><ul>${g.items.map(s => card(s, tab === 'upcoming')).join('')}</ul></section>`).join('')
+      : `<p class="empty">No ${tab === 'history' ? 'past' : 'upcoming'} sessions.</p>`);
+  };
+  const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
+  async function refresh() { data = await store.load(); render(); }
+  async function send(p) { say(await p); await refresh(); }   // a refused change shows why, then the fresh list
+
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
+  $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
+  $('adminbtn').onclick = () => { adminOn = !adminOn; editing = confirmDel = null; render(); };
+  const app = $('app');
+  app.addEventListener('click', e => {
+    if (e.target.dataset.tab) { tab = e.target.dataset.tab; return render(); }
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const { act, id, m } = b.dataset;
+    if (act === 'addblock') { const l = b.closest('form').querySelector('.blist'); l.insertAdjacentHTML('beforeend', blockForm()); l.lastElementChild.querySelector('input').focus(); return; }
+    if (act === 'usett') {   // fills the form from the timetable; everything stays editable
+      const [date] = id.split('#'), e = ttFor(data.timetable, date).find(x => x.key === id), v = ttFill(e, data.plans);
+      $('f-type').value = v.type; showFor(v.type);
+      b.closest('form').querySelector('#f-pieces .blist').innerHTML = v.blocks.map(blockForm).join('');
+      $('f-plan').value = v.planId; delete $('f-plan').dataset.picked; $('f-note').value = v.note; $('f-ttkey').value = v.tt;
+      $('f-tt').innerHTML = ttHtml(date);
+      $('f-tt').querySelector(`[data-id="${id}"]`).closest('li').querySelector('b').textContent = e.label + ' (picked)';
+      $('f-time').focus(); return;
+    }
+    if (act === 'chlimit') { $('f-limit-show').hidden = true; $('f-limit').hidden = false; $('f-limit').focus(); $('f-limit').select(); return; }
+    if (act === 'rmplan') { b.closest('.pgrp').remove(); if (!$('app').querySelector('.pgrp')) { editing = null; render(); } return; }
+    if (act === 'addex') { const l = (b.closest('.pgrp') || b.closest('form')).querySelector('.blist'); l.insertAdjacentHTML('beforeend', exForm()); l.lastElementChild.querySelector('input').focus(); return; }
+    if (act === 'rmblock') { b.closest('.blk').remove(); return; }   // typed values in the form stay as they are
+    const change = { join: () => store.join(id, false), joinbike: () => store.join(id, true), leave: () => store.leave(id), bike: () => store.toggleBike(id),
+      adminremove: () => store.removeSignup(id, m), pdelyes: () => { confirmDel = null; return store.deletePlan(id); },
+      delyes: () => { confirmDel = null; if (editing === id) editing = null; return store.deleteSession(id); } }[act];
+    if (change) return send(change());
+    ({ pnew: () => { editing = 'plan'; draft = { exercises: [{}] }; }, pedit: () => { editing = 'plan'; draft = data.plans.find(p => p.id === id); confirmDel = null; },
+       pdel: () => { confirmDel = 'p' + id; }, new: () => { editing = 'new'; }, edit: () => { editing = id; confirmDel = null; }, cancel: () => { editing = null; },
+       del: () => { confirmDel = id; }, delno: () => { confirmDel = null; } })[act]();
+    render();
+  });
+  app.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, plan = f.dataset.kind === 'plan', fail = t => { const p = $('f-err'); p.textContent = t; p.hidden = false; };
+    if (f.dataset.kind === 'plans') {   // several plans from one file are checked and then saved together
+      const gs = [...f.querySelectorAll('.pgrp')], rs = gs.map(g => validatePlan({ name: g.querySelector('.p-name').value, exercises: readEx(g) }));
+      const bad = rs.findIndex(r => r.error);
+      if (bad >= 0) return fail(`${gs[bad].querySelector('.p-name').value.trim() || gs[bad].querySelector('legend').textContent}: ${rs[bad].error}`);
+      editing = null; return send(store.savePlans(rs.map(r => ({ value: r.value }))));
+    }
+    const r = plan ? validatePlan({ name: $('f-pname').value, exercises: readEx(f) })
+      : validate({ date: $('f-date').value, time: $('f-time').value, type: $('f-type').value, limit: $('f-limit').value, plan: $('f-plan').value, note: $('f-note').value, tt: $('f-ttkey') ? $('f-ttkey').value : '', blocks: readBlocks(f) });
+    if (r.error) return fail(r.error);
+    editing = null;
+    send(plan ? store.savePlans([{ value: r.value, id: f.dataset.id || null }]) : store.saveSession(r.value, f.dataset.id || null));
+  });
+  function showFor(t) { $('f-limit-wrap').hidden = t === 'run'; $('f-pieces').hidden = t !== 'erg'; $('f-plan-wrap').hidden = t !== 'weights'; }   // limit for erg and weights, pieces for erg, plan for weights
+  app.addEventListener('change', e => {
+    if (e.target.id === 'f-type') showFor(e.target.value); if (e.target.id === 'f-pfile') readPlanFile(e.target);
+    if (e.target.id === 'f-plan') e.target.dataset.picked = '1';   // the admin chose, so a date change won't override it
+  });
+  async function readPlanFile(input) {
+    const file = input.files[0], form = input.closest('form'), msg = $('f-pmsg'); if (!file) return;
+    if (file.size > 10e6) { msg.textContent = 'That file is over 10 MB. Pick a smaller one.'; input.value = ''; return; }
+    msg.textContent = `Reading ${file.name}...`;
+    try {
+      const plans = parsePlans(await fileRows(file)), base = file.name.replace(/\.[^.]+$/, '').slice(0, 56);
+      const kept = cleanExercises(readEx(form)), typed = $('f-pname').value.trim();   // what was already typed stays, blank rows go
+      if (!plans.length) msg.textContent = `No exercises with sets and reps were found in ${file.name}. Add them by hand below.`;
+      else if (plans.length === 1) {
+        const ex = plans[0].exercises;
+        form.querySelector('.blist').innerHTML = [...kept, ...ex].map(exForm).join('');
+        if (!typed) $('f-pname').value = plans[0].name || base;
+        msg.textContent = `Found ${ex.length} exercise${ex.length > 1 ? 's' : ''} in ${file.name}. Check them below, then save.`;
+      } else if (!form.dataset.id) {   // a new plan: show each plan found to check, then save them together
+        const list = plans.map((p, i) => ({ name: p.name || `${base} ${i + 1}`, exercises: p.exercises }));
+        if (typed || kept.length) list.unshift({ name: typed, exercises: kept });
+        editing = 'plans'; draft = { file: file.name, plans: list }; return render();
+      } else msg.textContent = `${file.name} has ${plans.length} plans in it. To make several plans, use Add plan instead of Edit.`;
+    } catch (err) {
+      msg.textContent = err.message === 'load' ? 'The file reader could not load. Check your connection and try again.'
+        : `Could not read ${file.name}. Use a PDF with real text (not a scan or photo), an Excel file or a CSV file.`;
+    }
+    input.value = '';   // so the same file can be picked again
+  }
+  app.addEventListener('input', e => {   // a new date shows that day's timetable and forgets any earlier pick
+    if (e.target.id === 'f-date') {
+      const iso = parseDate(e.target.value);
+      if ($('f-tt')) { $('f-tt').innerHTML = ttHtml(iso); $('f-ttkey').value = ''; refreshPlan(iso); }
+      else { const s = $('f-plan'), cur = s.value; s.innerHTML = planSelect(iso, cur, cur); }   // editing: only the mark moves
+    }
+  });
+  label(); refresh();
+  return { refresh };
+}

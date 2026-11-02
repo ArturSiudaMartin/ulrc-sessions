@@ -1,0 +1,45 @@
+/* Test data only, from the tester. Real members sign up themselves and real timetables are uploaded. */
+import { addDays } from './logic.js';
+
+export const MEMBERS = [
+  { id: 'artur', name: 'Artur', admin: true }, { id: 'daniel', name: 'Daniel Daly', admin: true },
+  { id: 'sean', name: 'Sean' }, { id: 'liam', name: 'Liam' }, { id: 'luke', name: 'Luke Fitzgerald' },
+  { id: 'glen', name: 'Glen' }, { id: 'adam', name: 'Adam' }, { id: 'eoin', name: 'Eoin' },
+  { id: 'rowan', name: 'Rowan' }, { id: 'bill', name: 'Bill' }, { id: 'sq', name: 'SQ' }, { id: 'ian', name: 'Ian' }
+];
+
+// The November 2026 timetable as read from reference/Nov_26.pdf. Each day lists its first-row session, then its last-row session.
+const UT2 = (erg, bike) => ({ type: 'erg', label: 'Bike/Ergo', blocks: [{ piece: erg + ' UT2', notes: `Or ${bike} on the C2 bike` }] });
+const GYM = n => ({ type: 'weights', label: 'GYM ' + n, plan: 'GYM ' + n });
+const RUN = { type: 'run', label: 'Run', note: '10k Club Run' };
+const ERGO = b => ({ type: 'erg', label: 'Ergo', blocks: [b] });
+const THRESH = ERGO({ n: '3', piece: '18min', rest: '5min', rate: '22/24/26', notes: '6min @22, 6min @24, 6min @26. Threshold. Distance: 22k' });
+const SPRINT = n => ERGO({ n, piece: '60 sec', rest: '7min', notes: 'Flat out for every stroke. Distance: 16k' });
+const ROW = { type: 'erg', label: 'Row', note: 'Row', blocks: [{ n: '6', piece: '2k', rest: '8min', notes: 'Distance: 22k' }] };
+export const TIMETABLE_NOV_26 = { source: 'Nov_26.pdf', days: {
+  '2026-11-02': [ERGO({ n: '8', piece: '500m', rest: '5min', rate: 'RP', notes: 'Distance: 16k' })],
+  '2026-11-03': [UT2('22k', '44k'), GYM(1)], '2026-11-04': [THRESH, RUN], '2026-11-05': [UT2('22k', '44k'), GYM(2)],
+  '2026-11-06': [SPRINT('8')], '2026-11-07': [ROW], '2026-11-08': [],
+  '2026-11-09': [ERGO({ n: '8', piece: '500m', rest: '4min', rate: 'RP', notes: 'Distance: 16k' })],
+  '2026-11-10': [UT2('22k', '44k'), GYM(1)], '2026-11-11': [THRESH, RUN], '2026-11-12': [UT2('22k', '44k'), GYM(2)],
+  '2026-11-13': [SPRINT('8')], '2026-11-14': [ROW], '2026-11-15': [],
+  '2026-11-16': [ERGO({ n: '2 x 4', piece: '500m', rest: '5min', rate: 'RP', notes: '10 min in between sets. Distance: 16k' })],
+  '2026-11-17': [UT2('18k', '36k'), GYM(1)], '2026-11-18': [THRESH, RUN], '2026-11-19': [UT2('18k', '36k'), GYM(2)],
+  '2026-11-20': [SPRINT('4')], '2026-11-21': [{ type: 'erg', label: 'Provinces Indoor', note: 'Provinces Indoor', blocks: [{ piece: '2K Trial' }] }], '2026-11-22': [],
+  '2026-11-23': [ERGO({ n: '8', piece: '6min', rest: '4min', rate: '24/26', notes: '3min @24, 3min @26. Distance: 16k' })],
+  '2026-11-24': [UT2('22k', '44k'), GYM(1)],
+  '2026-11-25': [ERGO({ n: '4', piece: '12min', rest: '5min', rate: '22/24', notes: '6min @22, 6min @24. Threshold. Distance: 20k' }), RUN],
+  '2026-11-26': [UT2('22k', '44k'), GYM(2)], '2026-11-27': [SPRINT('8')], '2026-11-28': [ROW], '2026-11-29': []
+} };
+
+// Example sessions, relative to today.
+export const SAMPLE_SESSIONS = () => [
+  { id: 's1', date: addDays(-1), time: '06:30', period: 'morning', type: 'erg', limit: 20, signups: [{ member: 'liam' }, { member: 'sean' }, { member: 'glen' }] },
+  { id: 's2', date: addDays(0), time: '06:30', period: 'morning', type: 'erg', limit: 4, blocks: [{ n: '6', piece: '2k', rest: '5min', rate: '26' }], signups: [{ member: 'artur' }, { member: 'daniel' }, { member: 'sean' }, { member: 'liam' }, { member: 'luke', bike: true }] },
+  { id: 's3', date: addDays(0), time: '18:00', period: 'evening', type: 'weights', limit: 20, planId: 'p-ex', signups: [{ member: 'eoin' }, { member: 'rowan' }, { member: 'bill' }] },
+  { id: 's4', date: addDays(1), time: '07:00', period: 'morning', type: 'run', signups: [{ member: 'sq' }, { member: 'ian' }, { member: 'adam' }, { member: 'glen' }, { member: 'bill' }, { member: 'luke' }] },
+  { id: 's5', date: addDays(2), time: '18:30', period: 'evening', type: 'erg', limit: 20, signups: [] },
+  { id: 's6', date: addDays(0), time: '08:00', period: 'morning', type: 'weights', limit: 20, signups: [{ member: 'eoin' }] }
+];
+export const SAMPLE_PLANS = () => [{ id: 'p-ex', name: 'Example plan', exercises: [
+  { name: 'Squat', sets: '4', reps: '8' }, { name: 'Bench press', sets: '4', reps: '8' }, { name: 'Bent-over row', sets: '3', reps: '10' }] }];
