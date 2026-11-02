@@ -4,10 +4,73 @@ import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, val
 import { fileRows } from './reader.js';
 
 export function start(store) {
-  let data = { me: {}, members: [], sessions: [], plans: [], timetable: { days: {} } };
+  let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
+  let view = 'login', menuOpen = false, users = [], uedit = null;   // uedit is { id, mode: 'reset' | 'remove' } on the Users list
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* Signed out: log in, create an account, forgotten password. Signed in after a reset: choose a new password. */
+  const PRIVACY = `What ULRC stores: your name, your username, your password (only in a scrambled form nobody can read back),
+    the sessions you sign up to and, if you add one, your email address. Everyone in the club sees your name on the sessions you join.
+    Your email is used only to send you a password reset link, and nobody else can see it, not even admins.
+    The data is kept in the EU (Ireland) by Supabase, the service the app runs on. To have your account deleted, ask a club admin.
+    Your name then comes off upcoming sessions but stays on past ones.`;
+  const field = (id, label, extra = '') => `<label class="f">${label}<input id="${id}" ${extra}></label>`;
+  const authErr = '<p class="err" id="a-err" role="alert" hidden></p>';
+  const authHtml = () => ({
+    login: `<form class="form" data-kind="login" novalidate><p class="label">Log in</p>
+      ${field('a-user', 'Username', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}
+      ${field('a-pass', 'Password', 'type="password" autocomplete="current-password"')}${authErr}
+      <div class="acts"><button class="pri" type="submit">Log in</button></div>
+      <div class="acts"><button type="button" data-view="signup">Create an account</button><button type="button" data-view="forgot">Forgot password</button></div></form>`,
+    signup: `<form class="form" data-kind="signup" novalidate><p class="label">Create an account</p>
+      ${field('a-name', 'Name, shown to everyone on session lists', 'autocomplete="name" maxlength="60" placeholder="For example Luke Fitzgerald"')}
+      ${field('a-user', 'Username, to log in', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"')}
+      ${field('a-pass', 'Password, at least 8 characters', 'type="password" autocomplete="new-password"')}
+      ${field('a-email', 'Email (optional), only for resetting your password', 'type="email" autocomplete="email" maxlength="254"')}
+      <label class="chk"><input type="checkbox" id="a-admin"><span>I'd like to be an admin (only Captains should be admins)</span></label>
+      <p class="mine">${PRIVACY}</p>${authErr}
+      <div class="acts"><button class="pri" type="submit">Create account</button><button type="button" data-view="login">I already have an account</button></div></form>`,
+    forgot: `<form class="form" data-kind="forgot" novalidate><p class="label">Forgot password</p>
+      ${field('a-user', 'Username', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}${authErr}
+      <p class="mine" id="a-done" role="status">If your account has an email address, we'll send it a link to choose a new password. No email on your account? Ask an admin to reset your password.</p>
+      <div class="acts"><button class="pri" type="submit">Send reset link</button><button type="button" data-view="login">Back to log in</button></div></form>`
+  })[view];
+  const newPassHtml = () => `<form class="form" data-kind="newpass" novalidate><p class="label">Choose a new password</p>
+    <p class="mine">${data.me.mustChange ? 'Choose your own password to carry on. It needs at least 8 characters.' : ''}</p>
+    ${field('a-pass', 'New password', 'type="password" autocomplete="new-password"')}
+    ${field('a-pass2', 'New password again', 'type="password" autocomplete="new-password"')}${authErr}
+    <div class="acts"><button class="pri" type="submit">Save password</button><button type="button" data-act="logout">Log out</button></div></form>`;
+
+  /* The menu: your own account. */
+  const menuHtml = () => `${store.changeName ? accountHtml() : ''}${data.me.admin ? `<p class="label">Weights plans</p>
+    <div class="acts">${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}</div>
+    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}${plist()}${store.users ? usersHtml() : ''}` : ''}
+    ${store.logOut ? '<div class="acts"><button type="button" data-act="logout">Log out</button></div>' : ''}`;
+  const accountHtml = () => `<p class="label">Your account</p>
+    <form class="form" data-kind="name" novalidate>${field('m-name', 'Your name', `value="${esc(data.me.name)}" maxlength="60" autocomplete="name"`)}
+      <div class="acts"><button class="sm" type="submit">Save name</button></div></form>
+    <form class="form" data-kind="pass" novalidate>${field('m-pass', 'New password, at least 8 characters', 'type="password" autocomplete="new-password"')}
+      <div class="acts"><button class="sm" type="submit">Save password</button></div></form>
+    <form class="form" data-kind="email" novalidate>${field('m-email', 'Email (optional), only for resetting your password', `type="email" value="${esc(data.me.email)}" maxlength="254" autocomplete="email"`)}
+      <div class="acts"><button class="sm" type="submit">Save email</button></div></form>
+    <p class="ok" id="m-msg" role="status" hidden></p>`;
+
+  /* Admins: everyone's account. */
+  const usersHtml = () => {
+    const req = users.filter(u => u.admin_requested);
+    const row = u => `<li><div><b>${esc(u.name)}</b><span>${esc(u.username)}, ${u.role === 'admin' ? 'admin' : 'member'}</span></div>
+      ${uedit && uedit.id === u.id && uedit.mode === 'reset' ? `<form class="form" data-kind="ureset" novalidate data-id="${u.id}">${field('u-pass', 'Temporary password, at least 8 characters', 'autocomplete="off"')}
+        <p class="mine">Tell ${esc(u.name)} this password. They choose their own at their next login.</p>
+        <div class="acts"><button class="sm pri" type="submit">Set password</button>${btn('ucancel', u, 'Cancel', 'class="sm"')}</div></form>`
+      : `<span class="acts">${btn(u.role === 'admin' ? 'mkmember' : 'mkadmin', u, u.role === 'admin' ? 'Make member' : 'Make admin', 'class="sm"')}${btn('ureset', u, 'Reset password', 'class="sm"')}${
+        u.id === me() ? '' : uedit && uedit.id === u.id ? btn('uremoveyes', u, 'Confirm remove', 'class="sm pri"') + btn('ucancel', u, 'Cancel', 'class="sm"') : btn('uremove', u, 'Remove', 'class="sm"')}</span>`}</li>`;
+    return `<p class="label">Users</p>${req.length ? `<p class="mine">Admin requests</p><ul class="adm ul">${req.map(u => `<li><div><b>${esc(u.name)}</b><span>${esc(u.username)}</span></div>
+      <span class="acts">${btn('approve', u, 'Approve', 'class="sm pri"')}${btn('decline', u, 'Decline', 'class="sm"')}</span></li>`).join('')}</ul>` : ''}
+      <p class="err" id="u-msg" role="alert" hidden></p><ul class="adm ul">${users.map(row).join('')}</ul>`;
+  };
+  async function loadUsers() { users = store.users ? await store.users() : []; }
   const nameOf = id => (data.members.find(m => m.id === id) || { name: '' }).name;
   const btn = (act, s, text, extra = '') => `<button type="button" ${extra} data-act="${act}" data-id="${s.id}">${text}</button>`;
   const opt = (val, label, cur) => `<option value="${val}"${val === cur ? ' selected' : ''}>${label}</option>`;
@@ -44,7 +107,7 @@ export function start(store) {
       ${btn('rmplan', { id: '' }, 'Leave this plan out', 'class="sm"')}</fieldset>`).join('')}
     <p class="err" id="f-err" hidden></p>
     <div class="acts"><button class="pri" type="submit">Save these plans</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
-  const plist = () => { const l = data.plans.filter(p => !p.deleted); return !l.length ? '' : `<p class="label">Weights plans</p><ul class="adm">${l.map(p => `<li><span>${esc(p.name)}</span><span class="acts">${btn('pedit', p, 'Edit', 'class="sm"')}${confirmDel === 'p' + p.id ? btn('pdelyes', p, 'Confirm delete', 'class="sm pri"') + btn('delno', { id: '' }, 'Cancel', 'class="sm"') : btn('pdel', p, 'Delete', 'class="sm"')}</span></li>`).join('')}</ul>`; };
+  const plist = () => { const l = data.plans.filter(p => !p.deleted); return !l.length ? '' : `<ul class="adm">${l.map(p => `<li><span>${esc(p.name)}</span><span class="acts">${btn('pedit', p, 'Edit', 'class="sm"')}${confirmDel === 'p' + p.id ? btn('pdelyes', p, 'Confirm delete', 'class="sm pri"') + btn('delno', { id: '' }, 'Cancel', 'class="sm"') : btn('pdel', p, 'Delete', 'class="sm"')}</span></li>`).join('')}</ul>`; };
   const planHtml = id => { const p = data.plans.find(x => x.id === id); return !p ? '' : `<div class="plan"><span class="lbl">${esc(p.name)}</span><ul class="ex">${p.exercises.map(x => `<li><span>${esc(x.name)}${x.notes ? `<i>${esc(x.notes)}</i>` : ''}</span><b>${esc(setsReps(x))}</b></li>`).join('')}</ul></div>`; };
   const ttHtml = iso => {
     const tt = data.timetable;
@@ -74,11 +137,8 @@ export function start(store) {
     ${id ? '' : `<div class="tt" id="f-tt">${ttHtml(parseDate(v.date))}</div><input type="hidden" id="f-ttkey" value="">`}
     <p class="err" id="f-err" hidden></p>
     <div class="acts"><button class="pri" type="submit">Save</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
-  const panel = () => `<p class="label">Admin</p>
-    <div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}</div>
-    ${editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: CONFIG.defaultLimit }) : ''}
-    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}
-    ${plist()}`;
+  const panel = () => `<div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}</div>
+    ${editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: CONFIG.defaultLimit }) : ''}`;
   const acts = s => {
     const mine = s.signups.find(x => x.member === me()), st = stats(s);
     if (mine) return `<div class="acts">${btn('leave', s, 'Leave')}${s.type === 'erg' ? btn('bike', s, mine.bike ? 'Switch to rowing' : 'Switch to bike', (mine.bike ? st.full : st.bikeFull) ? 'disabled' : '') : ''}</div>`;
@@ -100,11 +160,15 @@ export function start(store) {
   const wodHtml = day => { const l = wodItems(data.sessions, data.timetable, day);
     return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}</div>`).join('') : '<p class="none">No workout today</p>'; };
   const render = () => {
+    const out = !data, must = !out && data.me.mustChange;
+    $('wholine').hidden = out; $('menubtn').hidden = out || must; $('main').hidden = out || must; $('auth').hidden = !out && !must;
+    $('menubtn').setAttribute('aria-expanded', menuOpen); $('menu').hidden = out || must || !menuOpen;
+    if (out || must) { $('auth').innerHTML = must ? newPassHtml() : authHtml(); return; }
+    if (menuOpen) $('menu').innerHTML = menuHtml();
     const day = today(), groups = group(data.sessions, day)[tab];
     $('who').textContent = data.me.name + (data.me.admin ? ' (admin)' : '');
-    $('adminbtn').hidden = !data.me.admin; adminOn = adminOn && !!data.me.admin;
+    adminOn = !!data.me.admin;   // admins always see the admin controls
     document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-    $('adminbtn').textContent = adminOn ? 'Member view' : 'Admin view'; $('adminbtn').setAttribute('aria-pressed', adminOn);
     $('admin').hidden = !adminOn; $('admin').innerHTML = adminOn ? panel() : '';
     $('wod').innerHTML = wodHtml(day);
     if (!data.sessions.length) { $('list').innerHTML = '<p class="empty">No sessions yet.</p>'; return; }
@@ -114,18 +178,39 @@ export function start(store) {
       : `<p class="empty">No ${tab === 'history' ? 'past' : 'upcoming'} sessions.</p>`);
   };
   const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
-  async function refresh() { data = await store.load(); render(); }
+  async function refresh() {
+    try { data = await store.load(); } catch (e) { say(e.message); }
+    if (data && data.me.admin) await loadUsers();
+    render();
+  }
   async function send(p) { say(await p); await refresh(); }   // a refused change shows why, then the fresh list
+  const show = (id, t) => { const p = $(id); if (p) { p.textContent = t || ''; p.hidden = !t; } };
+  async function busy(form, work) {   // one tap at a time while the server answers
+    const b = form.querySelector('[type=submit]'); b.disabled = true;
+    try { return await work(); } finally { b.disabled = false; }
+  }
+  const accountForms = {
+    login: () => store.logIn($('a-user').value, $('a-pass').value),
+    signup: () => store.signUp({ name: $('a-name').value, username: $('a-user').value, password: $('a-pass').value, email: $('a-email').value, adminRequest: $('a-admin').checked }),
+    newpass: () => $('a-pass').value !== $('a-pass2').value ? 'The two passwords are different.' : store.changePassword($('a-pass').value)
+  };
 
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  $('adminbtn').onclick = () => { adminOn = !adminOn; editing = confirmDel = null; render(); };
+  $('menubtn').onclick = () => { menuOpen = !menuOpen; if (editing === 'plan' || editing === 'plans') editing = null; render(); };
   const app = $('app');
-  app.addEventListener('click', e => {
+  app.addEventListener('click', async e => {
     if (e.target.dataset.tab) { tab = e.target.dataset.tab; return render(); }
+    if (e.target.dataset.view) { view = e.target.dataset.view; return render(); }
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const { act, id, m } = b.dataset;
+    if (act === 'logout') { await store.logOut(); data = null; menuOpen = false; view = 'login'; return refresh(); }
+    const account = { approve: () => store.decideRequest(id, true), decline: () => store.decideRequest(id, false),
+      mkadmin: () => store.setRole(id, 'admin'), mkmember: () => store.setRole(id, 'member'), uremoveyes: () => store.removeAccount(id) }[act];
+    if (account) { b.disabled = true; const err = await account(); uedit = null; await refresh(); return show('u-msg', err); }
+    if (act === 'ureset' || act === 'uremove') { uedit = { id, mode: act.slice(1) }; return render(); }
+    if (act === 'ucancel') { uedit = null; return render(); }
     if (act === 'addblock') { const l = b.closest('form').querySelector('.blist'); l.insertAdjacentHTML('beforeend', blockForm()); l.lastElementChild.querySelector('input').focus(); return; }
     if (act === 'usett') {   // fills the form from the timetable; everything stays editable
       const [date] = id.split('#'), e = ttFor(data.timetable, date).find(x => x.key === id), v = ttFill(e, data.plans);
@@ -149,9 +234,31 @@ export function start(store) {
        del: () => { confirmDel = id; }, delno: () => { confirmDel = null; } })[act]();
     render();
   });
-  app.addEventListener('submit', e => {
+  app.addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target, plan = f.dataset.kind === 'plan', fail = t => { const p = $('f-err'); p.textContent = t; p.hidden = false; };
+    const f = e.target, kind = f.dataset.kind, plan = kind === 'plan', fail = t => { const p = $('f-err'); p.textContent = t; p.hidden = false; };
+    if (accountForms[kind]) {
+      const err = await busy(f, accountForms[kind]);
+      if (err) return show('a-err', err);
+      return refresh();
+    }
+    if (kind === 'forgot') {
+      const err = await busy(f, () => store.forgotPassword($('a-user').value));
+      show('a-err', err); if (!err) $('a-done').textContent = 'Thanks. If that account has an email address, a reset link is on its way. It works for one hour.';
+      return;
+    }
+    if (kind === 'name' || kind === 'pass' || kind === 'email') {   // the menu
+      const err = await busy(f, () => kind === 'name' ? store.changeName($('m-name').value) : kind === 'pass' ? store.changePassword($('m-pass').value) : store.setEmail($('m-email').value));
+      const text = err || { name: 'Name saved.', pass: 'Password saved.', email: $('m-email').value.trim() ? 'Email saved.' : 'Email removed.' }[kind];
+      if (!err) await refresh();   // redraws the menu, so the message comes after
+      $('m-msg').className = err ? 'err' : 'ok'; show('m-msg', text);
+      return;
+    }
+    if (kind === 'ureset') {
+      const err = await busy(f, () => store.resetPassword(f.dataset.id, $('u-pass').value));
+      if (!err) { uedit = null; render(); return show('u-msg', 'Temporary password set. They choose their own at their next login.'); }
+      return show('u-msg', err);
+    }
     if (f.dataset.kind === 'plans') {   // several plans from one file are checked and then saved together
       const gs = [...f.querySelectorAll('.pgrp')], rs = gs.map(g => validatePlan({ name: g.querySelector('.p-name').value, exercises: readEx(g) }));
       const bad = rs.findIndex(r => r.error);

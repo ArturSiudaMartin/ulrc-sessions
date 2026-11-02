@@ -14,24 +14,28 @@
   <header>
     <h1 class="brand">ULRC</h1>
     <div class="me">
-      <p>Signed in as <b id="who"></b></p>
+      <p id="wholine" hidden>Signed in as <b id="who"></b></p>
       <div class="btns">
-        <button id="adminbtn" type="button" aria-pressed="false" hidden></button>
         <button id="theme" type="button"></button>
+        <button id="menubtn" type="button" aria-expanded="false" hidden>Menu</button>
       </div>
     </div>
   </header>
-  <div class="wod">
-    <p class="label">Workout of the day</p>
-    <div id="wod"></div>
+  <div class="panel" id="menu" hidden></div>
+  <div id="auth" hidden></div>
+  <div id="main" hidden>
+    <div class="wod">
+      <p class="label">Workout of the day</p>
+      <div id="wod"></div>
+    </div>
+    <div class="panel" id="admin" hidden></div>
+    <div class="tabs" role="group" aria-label="Sessions view">
+      <button type="button" data-tab="upcoming" aria-pressed="true">Upcoming</button>
+      <button type="button" data-tab="history" aria-pressed="false">History</button>
+    </div>
+    <p class="err" id="msg" role="alert" hidden></p>
+    <div id="list"></div>
   </div>
-  <div class="panel" id="admin" hidden></div>
-  <div class="tabs" role="group" aria-label="Sessions view">
-    <button type="button" data-tab="upcoming" aria-pressed="true">Upcoming</button>
-    <button type="button" data-tab="history" aria-pressed="false">History</button>
-  </div>
-  <p class="err" id="msg" role="alert" hidden></p>
-  <div id="list"></div>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>

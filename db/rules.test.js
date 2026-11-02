@@ -1,27 +1,7 @@
 // Server-side rules, checked against the Supabase TEST project in .env, as real signed-in members and admins.
 // Every account and session made here is removed again at the end.
 import { test, expect, beforeAll, afterAll } from 'vitest';
-import { createClient } from '@supabase/supabase-js';
-
-const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: pub, SUPABASE_SECRET_KEY: secret } = process.env;
-const opts = { auth: { persistSession: false, autoRefreshToken: false } };
-const server = createClient(url, secret, opts);   // the secret key, for setting up and tidying only
-const run = Date.now().toString(36);              // marks everything this run makes
-const KEEPER = '00000000-0000-4000-8000-00000000000a';   // a standing test admin, so test admins can be tidied away
-const made = [];
-const ok = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
-const addr = u => `${u}@users.ulrc.invalid`;
-
-async function member(tag, admin = false) {
-  const username = `t${run}${tag}`, password = crypto.randomUUID();
-  const { user } = await ok(server.auth.admin.createUser({ email: addr(username), password, email_confirm: true, user_metadata: { name: 'Test ' + tag } }));
-  made.push(user.id);
-  if (admin) await ok(server.from('profiles').update({ role: 'admin' }).eq('id', user.id));
-  const c = createClient(url, pub, opts);
-  await ok(c.auth.signInWithPassword({ email: addr(username), password }));
-  return { id: user.id, c, rpc: async (f, a) => ok(c.rpc(f, a)) };
-}
-const day = n => { const d = new Date(Date.now() + n * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(d); };
+import { server, client, run, KEEPER, addr, ok, day, keeper, member, track, tidy, again } from './helpers.js';
 let A, B, M, N, O;   // admins A and B; members M, N and O
 async function session(f) {   // creates a session as admin A and returns it
   const note = `test ${run} ${crypto.randomUUID()}`;
@@ -31,20 +11,13 @@ async function session(f) {   // creates a session as admin A and returns it
 const signups = async id => ok(server.from('signups').select('member, bike, seq').eq('session_id', id).order('seq'));
 
 beforeAll(async () => {
-  await ok(server.from('profiles').upsert({ id: KEEPER, name: 'Test keeper', username: 'testkeeper', role: 'admin' }));
+  await keeper();
   [A, B, M, N, O] = await Promise.all([member('a', true), member('b', true), member('m'), member('n'), member('o')]);
 });
-afterAll(async () => {
-  await ok(server.from('sessions').delete().like('note', `test ${run}%`));
-  await ok(server.from('plans').delete().like('name', `%${run}%`));
-  await ok(server.from('profiles').update({ role: 'admin' }).eq('id', KEEPER));
-  await ok(server.from('signups').delete().in('member', made));
-  await ok(server.from('profiles').delete().in('id', made));
-  for (const id of made) await ok(server.auth.admin.deleteUser(id));
-});
+afterAll(tidy);
 
 test('people who are not signed in see nothing and can do nothing', async () => {
-  const anon = createClient(url, pub, opts);
+  const anon = client();
   const s = await session({});
   expect((await anon.from('sessions').select()).data ?? []).toEqual([]);
   expect((await anon.from('profiles').select('name')).data ?? []).toEqual([]);
@@ -54,7 +27,7 @@ test('people who are not signed in see nothing and can do nothing', async () => 
 test('members read sessions and names, but never usernames', async () => {
   const s = await session({});
   expect((await ok(M.c.from('sessions').select('id').eq('id', s.id))).length).toBe(1);
-  expect((await ok(M.c.from('profiles').select('name').eq('id', A.id)))[0].name).toBe('Test a');
+  expect((await ok(M.c.from('profiles').select('name').eq('id', A.id)))[0].name).toBe(`Test ${run} a`);
   expect((await M.c.from('profiles').select('username')).error).toBeTruthy();
   expect((await M.c.from('profiles').select('*')).error).toBeTruthy();
 });
@@ -190,15 +163,15 @@ test('weights plans: checked, edited in place, deleted but kept on sessions', as
 });
 
 test('signing up makes a member; ticking the admin box only makes a request', async () => {
-  const c = createClient(url, pub, opts), username = `t${run}new`;
-  const { data, error } = await c.auth.signUp({ email: addr(username), password: crypto.randomUUID(), options: { data: { name: 'Test new', admin_request: true } } });
-  expect(error).toBe(null); made.push(data.user.id);
+  const c = client(), username = `t${run}new`;
+  const { data, error } = await again(() => c.auth.signUp({ email: addr(username), password: crypto.randomUUID(), options: { data: { name: `Test ${run} new`, admin_request: true } } }));
+  expect(error).toBe(null); track(data.user.id);
   expect(data.session).toBeTruthy();                                                    // no email confirmation needed
   const me = (await ok(server.from('profiles').select().eq('id', data.user.id)))[0];
-  expect([me.name, me.username, me.role, me.admin_requested]).toEqual(['Test new', username, 'member', true]);
+  expect([me.name, me.username, me.role, me.admin_requested]).toEqual([`Test ${run} new`, username, 'member', true]);
   expect(await ok(c.rpc('set_role', { p_user: data.user.id, p_role: 'admin' }))).toBe('Only admins can do that.');
-  expect((await c.auth.signUp({ email: `x${run}@gmail.com`, password: crypto.randomUUID(), options: { data: { name: 'X' } } })).error).toBeTruthy();   // no real emails
-  expect((await c.auth.signUp({ email: addr(`t${run}noname`), password: crypto.randomUUID() })).error).toBeTruthy();   // a name is required
+  expect((await again(() => c.auth.signUp({ email: `x${run}@gmail.com`, password: crypto.randomUUID(), options: { data: { name: `X ${run}` } } }))).error).toBeTruthy();   // no real emails
+  expect((await again(() => c.auth.signUp({ email: addr(`t${run}noname`), password: crypto.randomUUID() }))).error).toBeTruthy();   // a name is required
   const list = await A.rpc('admin_users');
   expect(list.find(u => u.id === data.user.id)).toMatchObject({ username, admin_requested: true, role: 'member' });
   expect(await A.rpc('decide_admin_request', { p_user: data.user.id, p_approve: false })).toBe(null);
@@ -216,9 +189,8 @@ test('approving a request and changing roles', async () => {
 });
 
 test('the last admin can never be demoted, even by two admins at once', async () => {
-  await ok(server.from('profiles').update({ role: 'member' }).eq('id', KEEPER));
-  const others = (await ok(server.from('profiles').select('id').eq('role', 'admin').is('removed_at', null))).filter(p => p.id !== A.id && p.id !== B.id);
-  expect(others).toEqual([]);                                                           // only A and B are admins now
+  const others = (await ok(server.from('profiles').select('id').eq('role', 'admin').is('removed_at', null))).map(p => p.id).filter(id => id !== A.id && id !== B.id);
+  await ok(server.from('profiles').update({ role: 'member' }).in('id', others));        // for this test only A and B are admins
   const r = await Promise.all([A.rpc('set_role', { p_user: B.id, p_role: 'member' }), B.rpc('set_role', { p_user: A.id, p_role: 'member' })]);
   const admins = await ok(server.from('profiles').select('id').in('id', [A.id, B.id]).eq('role', 'admin'));
   expect(admins.length).toBe(1);                                                        // one change went through, the other was refused
@@ -227,5 +199,5 @@ test('the last admin can never be demoted, even by two admins at once', async ()
   expect(await last.rpc('set_role', { p_user: last.id, p_role: 'member' })).toBe('The club must always have at least one admin.');
   expect((await server.from('profiles').update({ role: 'member' }).eq('id', last.id)).error.message).toMatch(/at least one admin/);   // not even with the secret key
   expect((await server.from('profiles').delete().eq('id', last.id)).error.message).toMatch(/at least one admin/);
-  await ok(server.from('profiles').update({ role: 'admin' }).in('id', [KEEPER, A.id, B.id]));
+  await ok(server.from('profiles').update({ role: 'admin' }).in('id', [...others, A.id, B.id]));
 });
