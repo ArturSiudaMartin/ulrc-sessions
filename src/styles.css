@@ -100,3 +100,9 @@ ul{list-style:none;margin:0;padding:0}
 .ul li{align-items:flex-start;flex-wrap:wrap}
 .ul li>div{display:flex;flex-direction:column;min-width:0}
 .ul li>div span{font-size:14px}
+.tte{align-items:stretch}
+.t-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.t-sum>div{display:flex;flex-direction:column;min-width:0}
+.t-sum span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.t-sum .acts{margin:0}
+.t-fields{display:flex;flex-direction:column;gap:8px}

@@ -31,7 +31,7 @@ export function supabaseStore(url, key) {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
       const [me, members, sessions, plans, tts] = await Promise.all([sb.rpc('my_account'), sb.from('profiles').select('id, name, removed_at'),
-        sb.from('sessions').select('*, signups(member, bike, seq)'), sb.from('plans').select('*').order('seq'), sb.from('timetables').select('days')]);
+        sb.from('sessions').select('*, signups(member, bike, seq)'), sb.from('plans').select('*').order('seq'), sb.from('timetables').select('month, source, days').order('month')]);
       const err = [me, members, sessions, plans, tts].find(r => r.error);
       if (err) throw new Error(NO_CONNECTION);
       const m = me.data[0];
@@ -41,6 +41,7 @@ export function supabaseStore(url, key) {
           mustChange: m.must_change_password || recovering, email: m.email || '' },
         members: members.data, sessions: sessions.data.map(toSession),
         plans: plans.data.map(p => ({ id: p.id, name: p.name, exercises: p.exercises, ...(p.deleted ? { deleted: true } : {}) })),
+        timetables: tts.data.map(t => ({ month: t.month.slice(0, 7), source: t.source, days: t.days })),
         timetable: { days: Object.assign({}, ...tts.data.map(t => t.days)) }
       };
     },
@@ -52,6 +53,8 @@ export function supabaseStore(url, key) {
     deleteSession: id => rpc('delete_session', { p_id: id }),
     savePlans: list => rpc('save_plans', { p: list.map(({ value, id }) => id ? { ...value, id } : value) }),
     deletePlan: id => rpc('delete_plan', { p_id: id }),
+    saveTimetable: (month, source, days) => rpc('save_timetable', { p_month: month + '-01', p_source: source, p_days: days }),
+    deleteTimetable: month => rpc('delete_timetable', { p_month: month + '-01' }),
 
     // Accounts
     async signUp({ name, username, password, email, adminRequest }) {

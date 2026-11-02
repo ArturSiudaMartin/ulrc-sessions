@@ -191,13 +191,16 @@ test('approving a request and changing roles', async () => {
 test('the last admin can never be demoted, even by two admins at once', async () => {
   const others = (await ok(server.from('profiles').select('id').eq('role', 'admin').is('removed_at', null))).map(p => p.id).filter(id => id !== A.id && id !== B.id);
   await ok(server.from('profiles').update({ role: 'member' }).in('id', others));        // for this test only A and B are admins
-  const r = await Promise.all([A.rpc('set_role', { p_user: B.id, p_role: 'member' }), B.rpc('set_role', { p_user: A.id, p_role: 'member' })]);
-  const admins = await ok(server.from('profiles').select('id').in('id', [A.id, B.id]).eq('role', 'admin'));
-  expect(admins.length).toBe(1);                                                        // one change went through, the other was refused
-  expect(r.filter(x => x === null).length).toBe(1);
-  const last = admins[0].id === A.id ? A : B;
-  expect(await last.rpc('set_role', { p_user: last.id, p_role: 'member' })).toBe('The club must always have at least one admin.');
-  expect((await server.from('profiles').update({ role: 'member' }).eq('id', last.id)).error.message).toMatch(/at least one admin/);   // not even with the secret key
-  expect((await server.from('profiles').delete().eq('id', last.id)).error.message).toMatch(/at least one admin/);
-  await ok(server.from('profiles').update({ role: 'admin' }).in('id', [...others, A.id, B.id]));
+  try {
+    const r = await Promise.all([A.rpc('set_role', { p_user: B.id, p_role: 'member' }), B.rpc('set_role', { p_user: A.id, p_role: 'member' })]);
+    const admins = await ok(server.from('profiles').select('id').in('id', [A.id, B.id]).eq('role', 'admin'));
+    expect(admins.length).toBe(1);                                                      // one change went through, the other was refused
+    expect(r.filter(x => x === null).length).toBe(1);
+    const last = admins[0].id === A.id ? A : B;
+    expect(await last.rpc('set_role', { p_user: last.id, p_role: 'member' })).toBe('The club must always have at least one admin.');
+    expect((await server.from('profiles').update({ role: 'member' }).eq('id', last.id)).error.message).toMatch(/at least one admin/);   // not even with the secret key
+    expect((await server.from('profiles').delete().eq('id', last.id)).error.message).toMatch(/at least one admin/);
+  } finally {   // the real admins get their role back even if the test fails
+    await ok(server.from('profiles').update({ role: 'admin' }).in('id', [...others, A.id, B.id]));
+  }
 });

@@ -1,7 +1,8 @@
 /* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
 import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN,
-  cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems } from './logic.js';
-import { fileRows } from './reader.js';
+  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems } from './logic.js';
+import { fileRows, pdfPages } from './reader.js';
+import { readTimetable } from './timetable.js';
 
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
@@ -46,7 +47,7 @@ export function start(store) {
   /* The menu: your own account. */
   const menuHtml = () => `${store.changeName ? accountHtml() : ''}${data.me.admin ? `<p class="label">Weights plans</p>
     <div class="acts">${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}</div>
-    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}${plist()}${store.users ? usersHtml() : ''}` : ''}
+    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}${plist()}${store.saveTimetable ? ttSection() : ''}${store.users ? usersHtml() : ''}` : ''}
     ${store.logOut ? '<div class="acts"><button type="button" data-act="logout">Log out</button></div>' : ''}`;
   const accountHtml = () => `<p class="label">Your account</p>
     <form class="form" data-kind="name" novalidate>${field('m-name', 'Your name', `value="${esc(data.me.name)}" maxlength="60" autocomplete="name"`)}
@@ -71,6 +72,65 @@ export function start(store) {
       <p class="err" id="u-msg" role="alert" hidden></p><ul class="adm ul">${users.map(row).join('')}</ul>`;
   };
   async function loadUsers() { users = store.users ? await store.users() : []; }
+
+  /* Admins: the monthly training timetables. A PDF is read, checked and corrected day by day, then saved. */
+  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthName = ym => `${MONTH[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+  let ttDraft = null;   // { month: 'YYYY-MM', source, days } while a timetable is being checked
+  const ttEntry = e => { const b = (e.blocks || [])[0] || {}; return `<div class="blk tte">
+    <div class="t-sum"><div><b>${esc(e.label || TYPES[e.type])}</b><span>${esc(ttSummary(e))}</span></div>
+      <span class="acts">${btn('ttedit', { id: '' }, e.open ? 'Done' : 'Change', 'class="sm"')}${btn('ttrm', { id: '' }, 'Remove', 'class="sm"')}</span></div>
+    <div class="t-fields"${e.open ? '' : ' hidden'}>
+    <div class="two"><label class="f">Type<select class="t-type">${Object.keys(TYPES).map(k => opt(k, TYPES[k], e.type)).join('')}</select></label>
+      <label class="f">Name<input class="t-label" value="${esc(e.label || '')}" maxlength="40" autocomplete="off"></label></div>
+    <div class="bg t-erg"${e.type === 'erg' ? '' : ' hidden'}>${FIELDS.filter(k => k !== 'notes').map(k => `<label class="f">${{ n: 'No. of pieces', piece: 'Piece', rest: 'Rest', rate: 'Rate' }[k]}<input class="t-${k}" value="${esc(b[k] || '')}" maxlength="${MAXLEN[k]}" autocomplete="off"></label>`).join('')}</div>
+    <label class="f t-erg"${e.type === 'erg' ? '' : ' hidden'}>Piece notes<input class="t-notes" value="${esc(b.notes || '')}" maxlength="300" autocomplete="off"></label>
+    <label class="f t-wt"${e.type === 'weights' ? '' : ' hidden'}>Weights plan name<input class="t-plan" value="${esc(e.plan || '')}" maxlength="60" autocomplete="off"></label>
+    <label class="f">Note<input class="t-note" value="${esc(e.note || '')}" maxlength="300" autocomplete="off"></label></div></div>`; };
+  const ttForm = d => `<form class="form" data-kind="tt" novalidate><p class="label">${esc(monthName(d.month))}, from ${esc(d.source)}</p>
+    <p class="mine">Check each day and correct anything, then save. The PDF has no times: you add those when you make a session.${
+      data.timetables.some(t => t.month === d.month) ? ` Saving replaces the ${esc(monthName(d.month))} timetable already saved.` : ''}</p>
+    ${Object.keys(d.days).sort().map(iso => `<fieldset class="pgrp" data-day="${iso}"><legend class="label">${dayName(iso)} ${fmt(iso)}</legend>
+      <div class="blist">${d.days[iso].map(ttEntry).join('') || '<p class="mine">Off</p>'}</div>
+      ${btn('ttadd', { id: iso }, 'Add a session', 'class="sm"')}</fieldset>`).join('')}
+    <p class="err" id="t-err" role="alert" hidden></p>
+    <div class="acts"><button class="pri" type="submit">Save timetable</button>${btn('ttcancel', { id: '' }, 'Cancel')}</div></form>`;
+  const ttSection = () => { const y = +today().slice(0, 4), m = +today().slice(5, 7);
+    return `<p class="label">Timetables</p>${ttDraft ? ttForm(ttDraft) : `<div class="tt">
+      <div class="two"><label class="f">Month<select id="t-mon">${MONTH.map((n, i) => opt(String(i + 1), n, String(m))).join('')}</select></label>
+        <label class="f">Year<input id="t-year" value="${y}" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
+      <label class="f">Timetable PDF for that month<input type="file" id="t-file" accept=".pdf,application/pdf"></label>
+      <p id="t-msg" role="status">Pick the month and year first. Each day's sessions are read from the PDF, and you check them before saving.</p></div>`}
+    ${data.timetables.length ? `<ul class="adm">${data.timetables.map(t => `<li><span>${esc(monthName(t.month))}</span><span class="acts">${btn('ttcheck', { id: t.month }, 'Check again', 'class="sm"')}${
+      confirmDel === 't' + t.month ? btn('ttdelyes', { id: t.month }, 'Confirm delete', 'class="sm pri"') + btn('delno', { id: '' }, 'Cancel', 'class="sm"') : btn('ttdel', { id: t.month }, 'Delete', 'class="sm"')}</span></li>`).join('')}</ul>` : ''}`; };
+  function readTtForm(f) {   // the checked timetable as typed, day by day
+    const days = {};
+    f.querySelectorAll('fieldset[data-day]').forEach(fs => { days[fs.dataset.day] = [...fs.querySelectorAll('.tte')].map(el => {
+      const v = c => el.querySelector('.t-' + c).value.trim(), type = v('type'), e = { type, label: v('label') };
+      if (type === 'erg') { const b = cleanBlocks([Object.fromEntries(FIELDS.map(k => [k, v(k)]))]); if (b.length) e.blocks = b; }
+      if (type === 'weights' && v('plan')) e.plan = v('plan');
+      if (v('note')) e.note = v('note');
+      if (!el.querySelector('.t-fields').hidden) e.open = true;   // stays open when the list is redrawn; never saved
+      return e;
+    }); });
+    return days;
+  }
+  async function readTimetableFile(input) {
+    const file = input.files[0], msg = $('t-msg'); if (!file) return;
+    const y = +$('t-year').value, m = +$('t-mon').value, want = `${y}-${String(m).padStart(2, '0')}`;
+    if (!/^\d{4}$/.test($('t-year').value.trim())) { msg.textContent = 'Enter the year, for example 2026.'; input.value = ''; return; }
+    if (file.size > 10e6) { msg.textContent = 'That file is over 10 MB. Pick a smaller one.'; input.value = ''; return; }
+    msg.textContent = `Reading ${file.name}...`;
+    try {
+      const r = readTimetable(await pdfPages(file), y);
+      if (!r.month) msg.textContent = `No timetable was found in ${file.name}. Use the club's monthly timetable PDF, with real text (not a scan or photo).`;
+      else if (r.month !== want) msg.textContent = `${file.name} looks like the timetable for ${monthName(r.month)}, not ${monthName(want)}. Pick the right month above, or the right file.`;
+      else { ttDraft = { month: want, source: file.name, days: r.days }; return render(); }
+    } catch (err) {
+      msg.textContent = err.message === 'load' ? 'The file reader could not load. Check your connection and try again.' : `Could not read ${file.name}. Use the club's timetable PDF.`;
+    }
+    input.value = '';
+  }
   const nameOf = id => (data.members.find(m => m.id === id) || { name: '' }).name;
   const btn = (act, s, text, extra = '') => `<button type="button" ${extra} data-act="${act}" data-id="${s.id}">${text}</button>`;
   const opt = (val, label, cur) => `<option value="${val}"${val === cur ? ' selected' : ''}>${label}</option>`;
@@ -161,8 +221,9 @@ export function start(store) {
     return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}</div>`).join('') : '<p class="none">No workout today</p>'; };
   const render = () => {
     const out = !data, must = !out && data.me.mustChange;
-    $('wholine').hidden = out; $('menubtn').hidden = out || must; $('main').hidden = out || must; $('auth').hidden = !out && !must;
-    $('menubtn').setAttribute('aria-expanded', menuOpen); $('menu').hidden = out || must || !menuOpen;
+    $('wholine').hidden = out; $('menubtn').hidden = out || must; $('main').hidden = out || must || menuOpen; $('auth').hidden = !out && !must;
+    $('menu').hidden = out || must || !menuOpen;   // Settings is its own page; the button says Menu to go back
+    $('menubtn').textContent = menuOpen ? 'Menu' : 'Settings'; $('menubtn').setAttribute('aria-expanded', menuOpen);
     if (out || must) { $('auth').innerHTML = must ? newPassHtml() : authHtml(); return; }
     if (menuOpen) $('menu').innerHTML = menuHtml();
     const day = today(), groups = group(data.sessions, day)[tab];
@@ -198,7 +259,7 @@ export function start(store) {
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  $('menubtn').onclick = () => { menuOpen = !menuOpen; if (editing === 'plan' || editing === 'plans') editing = null; render(); };
+  $('menubtn').onclick = () => { menuOpen = !menuOpen; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; render(); scrollTo(0, 0); };
   const app = $('app');
   app.addEventListener('click', async e => {
     if (e.target.dataset.tab) { tab = e.target.dataset.tab; return render(); }
@@ -211,6 +272,13 @@ export function start(store) {
     if (account) { b.disabled = true; const err = await account(); uedit = null; await refresh(); return show('u-msg', err); }
     if (act === 'ureset' || act === 'uremove') { uedit = { id, mode: act.slice(1) }; return render(); }
     if (act === 'ucancel') { uedit = null; return render(); }
+    if (act === 'ttcheck') { ttDraft = structuredClone(data.timetables.find(t => t.month === id)); confirmDel = null; return render(); }
+    if (act === 'ttadd') { ttDraft.days = readTtForm(b.closest('form')); ttDraft.days[id].push({ type: 'erg', label: 'Ergo', open: true }); return render(); }
+    if (act === 'ttrm') { b.closest('.tte').remove(); return; }
+    if (act === 'ttedit') { const el = b.closest('.tte').querySelector('.t-fields'); el.hidden = !el.hidden; b.textContent = el.hidden ? 'Change' : 'Done'; return; }
+    if (act === 'ttcancel') { ttDraft = null; return render(); }
+    if (act === 'ttdel') { confirmDel = 't' + id; return render(); }
+    if (act === 'ttdelyes') { confirmDel = null; return send(store.deleteTimetable(id)); }
     if (act === 'addblock') { const l = b.closest('form').querySelector('.blist'); l.insertAdjacentHTML('beforeend', blockForm()); l.lastElementChild.querySelector('input').focus(); return; }
     if (act === 'usett') {   // fills the form from the timetable; everything stays editable
       const [date] = id.split('#'), e = ttFor(data.timetable, date).find(x => x.key === id), v = ttFill(e, data.plans);
@@ -238,6 +306,7 @@ export function start(store) {
     e.preventDefault();
     const f = e.target, kind = f.dataset.kind, plan = kind === 'plan', fail = t => { const p = $('f-err'); p.textContent = t; p.hidden = false; };
     if (accountForms[kind]) {
+      show('a-err', '');   // an old message goes while the new try is sent
       const err = await busy(f, accountForms[kind]);
       if (err) return show('a-err', err);
       return refresh();
@@ -253,6 +322,15 @@ export function start(store) {
       if (!err) await refresh();   // redraws the menu, so the message comes after
       $('m-msg').className = err ? 'err' : 'ok'; show('m-msg', text);
       return;
+    }
+    if (kind === 'tt') {
+      const days = readTtForm(f); Object.values(days).flat().forEach(e => delete e.open);
+      const bad = Object.keys(days).find(d => days[d].some(e => !e.label));
+      if (bad) return show('t-err', `Check ${fmt(bad)}: each session needs a name, such as Ergo or GYM 1.`);
+      const err = await busy(f, () => store.saveTimetable(ttDraft.month, ttDraft.source, days));
+      if (err) return show('t-err', err);
+      const saved = monthName(ttDraft.month); ttDraft = null; await refresh();
+      return show('t-msg', `Saved the ${saved} timetable. It now shows in Add session for those dates.`);
     }
     if (kind === 'ureset') {
       const err = await busy(f, () => store.resetPassword(f.dataset.id, $('u-pass').value));
@@ -273,7 +351,10 @@ export function start(store) {
   });
   function showFor(t) { $('f-limit-wrap').hidden = t === 'run'; $('f-pieces').hidden = t !== 'erg'; $('f-plan-wrap').hidden = t !== 'weights'; }   // limit for erg and weights, pieces for erg, plan for weights
   app.addEventListener('change', e => {
-    if (e.target.id === 'f-type') showFor(e.target.value); if (e.target.id === 'f-pfile') readPlanFile(e.target);
+    if (e.target.id === 'f-type') showFor(e.target.value); if (e.target.id === 'f-pfile') readPlanFile(e.target); if (e.target.id === 't-file') readTimetableFile(e.target);
+    if (e.target.classList.contains('t-type')) {   // pieces for erg, a plan for weights
+      const el = e.target.closest('.tte'); el.querySelectorAll('.t-erg').forEach(x => { x.hidden = e.target.value !== 'erg'; }); el.querySelector('.t-wt').hidden = e.target.value !== 'weights';
+    }
     if (e.target.id === 'f-plan') e.target.dataset.picked = '1';   // the admin chose, so a date change won't override it
   });
   async function readPlanFile(input) {

@@ -4,7 +4,7 @@ project_id = "ulrc"
 [auth]
 # Where password reset links may send people back to: the app's own address.
 site_url = "env(SITE_URL)"
-additional_redirect_urls = ["env(EXTRA_REDIRECT_URL)"]
+additional_redirect_urls = ["env(EXTRA_REDIRECT_URL)", "env(EXTRA_REDIRECT_URL_2)"]
 enable_signup = true
 minimum_password_length = 8
 

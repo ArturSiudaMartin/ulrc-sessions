@@ -1,25 +1,28 @@
 // Port of reference/tests/shot.js: nothing is wider than the phone, in light and dark mode. Screenshots go to test-results/ for a look.
 import { test, expect } from '@playwright/test';
+import path from 'node:path';
 import { open, helpers } from './helpers.js';
 
 for (const colorScheme of ['light', 'dark']) test.describe(colorScheme, () => {
   test.use({ colorScheme });
   test('fits the phone width', async ({ page }, info) => {
     const errs = await open(page, '/?mock&examples');
-    const { btn, swap, menu } = helpers(page);
+    const { btn, swap, settings, home } = helpers(page);
     const noSideScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const shot = name => page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true });
     // the page follows the device setting, and the button offers the other mode
     await expect(page.locator('#theme')).toHaveText(colorScheme === 'dark' ? 'Light mode' : 'Dark mode');
     await swap(); await noSideScroll(); await shot('member');
     await swap(); await noSideScroll(); await shot('admin');
-    await menu(); await noSideScroll(); await shot('menu');
+    await settings(); await noSideScroll(); await shot('settings');
+    await page.setInputFiles('#t-file', path.resolve('reference/Nov_26.pdf')); await expect(page.locator('form[data-kind=tt] fieldset')).toHaveCount(28, { timeout: 20000 });
+    await noSideScroll(); await page.locator('form[data-kind=tt]').screenshot({ path: info.outputPath('timetable.png') }); await btn('Cancel').click();
     await btn('Add plan').click(); await btn('Add exercise').click();
     await page.locator('.x-name').first().fill('Bent-over row'); await page.locator('.x-sets').first().fill('4'); await page.locator('.x-reps').first().fill('8-10');
     for (const r of await page.locator('.blk').evaluateAll(els => els.map(el => [el.getBoundingClientRect().right, el.querySelector('.x-reps').getBoundingClientRect().right])))
       expect(r[1]).toBeLessThanOrEqual(r[0]);                                           // the reps box stays inside its row
     await noSideScroll(); await shot('plan');
-    await btn('Cancel').click(); await btn('Add session').click(); await btn('Add pieces').click();
+    await btn('Cancel').click(); await home(); await btn('Add session').click(); await btn('Add pieces').click();
     await noSideScroll(); await shot('add');
     // every tap target is at least 44px tall
     expect(await page.locator('button, input:not([type=hidden]), select').evaluateAll(els => els.filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).length)).toBe(0);

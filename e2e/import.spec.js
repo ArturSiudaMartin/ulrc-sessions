@@ -7,7 +7,7 @@ const sample = f => path.resolve('reference/samples', f);
 
 test('plan file reader', async ({ page }) => {
   const errs = await open(page);
-  const { btn, swap, menu, submit } = helpers(page);
+  const { btn, swap, settings, home, submit } = helpers(page);
   const msg = page.locator('#f-pmsg'), adm = page.locator('#menu');
   const cancel = async () => { if (await page.locator('form').count()) await btn('Cancel').click(); };
   const addPlan = async () => { await cancel(); await btn('Add plan').click(); };
@@ -16,7 +16,7 @@ test('plan file reader', async ({ page }) => {
   const groups = (keys = ['name', 'sets', 'reps']) => page.locator('.pgrp').evaluateAll((gs, k) => gs.map(g => ({ name: g.querySelector('.p-name').value,
     rows: [...g.querySelectorAll('.blk')].map(e => k.map(x => e.querySelector('.x-' + x).value).join('|')) })), keys);
   const pickMany = async (f, keys) => { await addPlan(); await page.setInputFiles('#f-pfile', sample(f)); await page.waitForSelector('.pgrp', { timeout: 20000 }); return groups(keys); };
-  await menu();
+  await settings();
 
   const out = {};
   for (const f of ['gym1.pdf', 'gym2.pdf', 'gym3.xlsx', 'gym4.csv', 'empty.pdf', 'broken.pdf']) {
@@ -79,7 +79,7 @@ test('plan file reader', async ({ page }) => {
   await btn('Save these plans').click();
 
   // members see the note beside the exercise on a weights session
-  await btn('Add session').click(); await page.selectOption('#f-type', 'weights'); await page.selectOption('#f-plan', { label: 'Tuesday' }); await page.fill('#f-time', '18:00'); await submit();
+  await home(); await btn('Add session').click(); await page.selectOption('#f-type', 'weights'); await page.selectOption('#f-plan', { label: 'Tuesday' }); await page.fill('#f-time', '18:00'); await submit();
   await swap(); const vis = await page.locator('#list').textContent(); await swap();
   expect(vis.includes('Barbell back squat') && vis.includes('Brace trunk. Controlled depth.') && vis.includes('3 x 5')).toBe(true);
   expect(vis.includes('Front squat')).toBe(false);
@@ -88,16 +88,16 @@ test('plan file reader', async ({ page }) => {
 
 test('files over 10 MB get a plain message', async ({ page }) => {
   await open(page);
-  const { btn, menu } = helpers(page);
-  await menu(); await btn('Add plan').click();
+  const { btn, settings } = helpers(page);
+  await settings(); await btn('Add plan').click();
   await page.setInputFiles('#f-pfile', { name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(10e6 + 1) });
   await expect(page.locator('#f-pmsg')).toHaveText('That file is over 10 MB. Pick a smaller one.');
 });
 
 test('a reader that cannot load says so', async ({ page }) => {
   await open(page);
-  const { btn, menu } = helpers(page);
+  const { btn, settings } = helpers(page);
   await page.route(/xlsx/, r => r.abort());
-  await menu(); await btn('Add plan').click(); await page.setInputFiles('#f-pfile', sample('gym3.xlsx'));
+  await settings(); await btn('Add plan').click(); await page.setInputFiles('#f-pfile', sample('gym3.xlsx'));
   await expect(page.locator('#f-pmsg')).toHaveText('The file reader could not load. Check your connection and try again.');
 });

@@ -4,7 +4,7 @@ import { open, helpers, TODAY } from './helpers.js';
 
 test('sessions, pieces, plans and the timetable in admin and member view', async ({ page }) => {
   const errs = await open(page);
-  const { btn, list, submit, type, on, fillBlock, fillEx, swap, menu } = helpers(page);
+  const { btn, list, submit, type, on, fillBlock, fillEx, swap, settings, home } = helpers(page);
   const wod = page.locator('#wod'), adm = page.locator('#admin'), plans = page.locator('#menu'), err = page.locator('#f-err'), tt = page.locator('#f-tt');
   const editFirst = () => btn('Edit session').first().click();
   const sel = () => page.locator('#f-plan option:checked');
@@ -15,7 +15,9 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(list()).toContainText('No sessions yet.');
   await expect(list()).not.toContainText('Use Admin view');
   await expect(adm).toBeVisible(); await expect(page.locator('#adminbtn')).toHaveCount(0);   // admins always see the admin controls
-  await menu();
+  await expect(page.locator('#menubtn')).toHaveText('Settings');
+  await settings(); await expect(page.locator('#menubtn')).toHaveText('Menu'); await expect(page.locator('#main')).toBeHidden();   // Settings is its own page
+  await home(); await expect(page.locator('#menu')).toBeHidden();
   await expect(btn('Load example sessions')).toHaveCount(0); await expect(btn('Remove example sessions')).toHaveCount(0);
 
   // add a session through the form
@@ -40,7 +42,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(list()).toContainText('6 x 2k, 5min Rest, Rate 26');                    // members see the example's pieces
 
   // pieces on a session
-  await open(page); await menu();
+  await open(page);
   await btn('Add session').click();
   await on('2026-11-05'); await page.fill('#f-time', '06:30'); await type('erg'); await btn('Change').click(); await page.fill('#f-limit', '10');
   await expect(page.locator('.blk')).toHaveCount(0);                                   // none until you add them
@@ -85,15 +87,15 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   // member view shows the workout but no admin controls
   await swap(); await expect(wod).toContainText('4 x 2k'); await expect(btn('Add session')).toHaveCount(0); await expect(btn('Edit session')).toHaveCount(0); await swap();
 
-  // weights plans
-  await btn('Add plan').click(); await expect(page.locator('.blk')).toHaveCount(1);     // starts with one blank exercise row
+  // weights plans, in Settings
+  await settings(); await btn('Add plan').click(); await expect(page.locator('.blk')).toHaveCount(1);     // starts with one blank exercise row
   await submit(); await expect(err).toContainText('name');
   await page.fill('#f-pname', 'Pull day'); await submit(); await expect(err).toContainText('at least one exercise');
   await btn('Add exercise').click(); await expect(page.locator('.blk')).toHaveCount(2);
   await fillEx(page.locator('.blk').nth(0), { name: 'Deadlift', sets: '3', reps: '5' }); await fillEx(page.locator('.blk').nth(1), { name: 'Pull-up', sets: '4' });
   await submit(); await expect(plans).toContainText('Pull day');
   // the plan can be picked on a weights session only
-  await btn('Add session').click(); await expect(page.locator('#f-plan-wrap')).toBeHidden();   // erg by default
+  await home(); await btn('Add session').click(); await expect(page.locator('#f-plan-wrap')).toBeHidden();   // erg by default
   await type('weights'); await expect(page.locator('#f-plan-wrap')).toBeVisible();
   await type('run'); await expect(page.locator('#f-plan-wrap')).toBeHidden(); await btn('Cancel').click();
   await editFirst();                                                                    // first card is today's 06:30, now a weights session
@@ -102,14 +104,14 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   for (const t of ['Pull day', 'Deadlift', '3 x 5', 'Pull-up', '4 sets']) await expect(list()).toContainText(t);
   await swap(); await expect(list()).toContainText('Deadlift'); await expect(btn('Add plan')).toHaveCount(0); await swap();   // members see the plan, not the controls
   // editing a plan updates the sessions that use it
-  await btn('Edit').click(); await page.locator('.x-name').first().fill('Trap bar deadlift'); await submit();
+  await settings(); await btn('Edit').click(); await page.locator('.x-name').first().fill('Trap bar deadlift'); await submit();
   await expect(list()).toContainText('Trap bar deadlift'); await expect(list()).not.toContainText('Deadlift3');
   // deleting a plan: kept on the session, not offered again
   const del = () => plans.getByRole('button', { name: 'Delete', exact: true }).first();
   await del().click(); await expect(btn('Confirm delete')).toBeVisible(); await btn('Cancel').click(); await expect(plans).toContainText('Pull day');
   await del().click(); await btn('Confirm delete').click();
   await expect(plans).not.toContainText('Pull day'); await expect(list()).toContainText('Trap bar deadlift');
-  await btn('Add session').click(); await type('weights'); expect(await planOpts()).toEqual(['No plan']); await btn('Cancel').click();
+  await home(); await btn('Add session').click(); await type('weights'); expect(await planOpts()).toEqual(['No plan']); await btn('Cancel').click();
   await editFirst();
   expect(await planOpts()).toContain('Pull day (deleted)');                            // still selected on the session that has it
   await expect(sel()).toHaveText('Pull day (deleted)');
@@ -143,8 +145,8 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await use().first().click(); await on('2026-11-05'); await expect(page.locator('#f-ttkey')).toHaveValue('');   // changing the date forgets the pick
   await btn('Cancel').click();
   // GYM picks a plan with the same name
-  await btn('Add plan').click(); await page.fill('#f-pname', 'GYM 1'); await fillEx(page.locator('.blk'), { name: 'Squat', sets: '4', reps: '6' }); await submit();
-  await btn('Add session').click(); await on('2026-11-03'); await use().nth(1).click();
+  await settings(); await btn('Add plan').click(); await page.fill('#f-pname', 'GYM 1'); await fillEx(page.locator('.blk'), { name: 'Squat', sets: '4', reps: '6' }); await submit();
+  await home(); await btn('Add session').click(); await on('2026-11-03'); await use().nth(1).click();
   await expect(page.locator('#f-type')).toHaveValue('weights'); await expect(sel()).toHaveText('GYM 1'); await expect(page.locator('#f-note')).toHaveValue('');
   await page.fill('#f-time', '18:00'); await submit(); await expect(list()).toContainText('Squat');
   await btn('Add session').click(); await on('2026-11-05'); await use().nth(1).click(); await expect(page.locator('#f-plan')).toHaveValue(''); await expect(page.locator('#f-note')).toHaveValue('GYM 2'); await btn('Cancel').click();
@@ -181,9 +183,9 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(per('19:00')).toHaveText('Evening');
 
   // the day's plan is recommended on a weights session
-  await btn('Add plan').click(); await page.fill('#f-pname', 'Tuesday'); await fillEx(page.locator('.blk'), { name: 'Back squat', sets: '3', reps: '5' }); await submit();
+  await settings(); await btn('Add plan').click(); await page.fill('#f-pname', 'Tuesday'); await fillEx(page.locator('.blk'), { name: 'Back squat', sets: '3', reps: '5' }); await submit();
   await btn('Add plan').click(); await page.fill('#f-pname', 'Thursday'); await fillEx(page.locator('.blk'), { name: 'Deadlift', sets: '3', reps: '5' }); await submit();
-  await btn('Add session').click(); await on('2026-11-03'); await type('weights');
+  await home(); await btn('Add session').click(); await on('2026-11-03'); await type('weights');
   await expect(sel()).toHaveText('Tuesday (recommended)');
   await on('2026-11-05'); await expect(sel()).toHaveText('Thursday (recommended)'); expect(await planOpts()).not.toContain('Tuesday (recommended)');
   await on('2026-11-04'); await expect(sel()).toHaveText('No plan');                 // Wednesday has no plan

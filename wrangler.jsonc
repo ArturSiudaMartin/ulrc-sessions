@@ -1,0 +1,6 @@
+// Hosting on Cloudflare: the built app in dist/ served as static files, with no server code. Deploy with: npm run build, then npx wrangler deploy
+{
+  "name": "ulrc-test",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist" }
+}

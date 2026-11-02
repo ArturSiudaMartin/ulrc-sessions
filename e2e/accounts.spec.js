@@ -12,7 +12,7 @@ async function press(page, name) {
     await btn(page, name).click();
     await page.waitForFunction(() => !document.querySelector('#auth [type=submit]:disabled'));   // the server has answered
     const err = page.locator('#a-err');
-    if (!(await err.count()) || !/Too many tries/.test(await err.textContent())) return;
+    if (!(await err.isVisible()) || !/Too many tries/.test(await err.textContent())) return;
     await page.waitForTimeout(1000);
   }
 }
@@ -37,13 +37,13 @@ test('sign up, stay logged in, log out, log in again', async ({ page }, info) =>
   const id = await idOf(u);
   expect((await ok(server.from('profiles').select('role, admin_requested').eq('id', id)))[0]).toEqual({ role: 'member', admin_requested: true });
   await page.reload(); await expect(page.locator('#who')).toHaveText(name);              // stays logged in
-  await btn(page, 'Menu').click(); await btn(page, 'Log out').click();
+  await btn(page, 'Settings').click(); await btn(page, 'Log out').click();
   await expect(page.locator('form[data-kind=login]')).toBeVisible();
   await page.reload(); await expect(page.locator('form[data-kind=login]')).toBeVisible();   // stays logged out
   await logIn(page, u, 'wrong-password'); await expect(page.locator('#a-err')).toHaveText('Wrong username or password.');
   await page.fill('#a-pass', 'a-good-password'); await press(page, 'Log in'); await expect(page.locator('#who')).toHaveText(name);
   // the same name can't be used twice
-  await btn(page, 'Menu').click(); await btn(page, 'Log out').click(); await btn(page, 'Create an account').click();
+  await btn(page, 'Settings').click(); await btn(page, 'Log out').click(); await btn(page, 'Create an account').click();
   await page.fill('#a-name', name.toLowerCase()); await page.fill('#a-user', u + 'x'); await page.fill('#a-pass', 'a-good-password');
   await press(page, 'Create account');
   await expect(page.locator('#a-err')).toHaveText('Someone in the club already uses that name. Add your surname\'s initial, for example Sean O.');
@@ -54,14 +54,14 @@ test('sign up, stay logged in, log out, log in again', async ({ page }, info) =>
 test('the menu: change name, email and password', async ({ page }, info) => {
   const p = await member(info.project.name[0] + 'menu'), other = await member(info.project.name[0] + 'other');
   await logIn(page, p.username, p.password);
-  await btn(page, 'Menu').click(); await expect(page.locator('#menubtn')).toHaveAttribute('aria-expanded', 'true');
+  await btn(page, 'Settings').click(); await expect(page.locator('#menubtn')).toHaveAttribute('aria-expanded', 'true');
   await page.fill('#m-name', `test ${run} ${info.project.name[0]}other`); await btn(page, 'Save name').click();
   await expect(page.locator('#m-msg')).toContainText('already uses that name');
   await page.fill('#m-name', `Test ${run} ${info.project.name[0]} Renamed`); await btn(page, 'Save name').click();
   await expect(page.locator('#m-msg')).toHaveText('Name saved.'); await expect(page.locator('#who')).toHaveText(`Test ${run} ${info.project.name[0]} Renamed`);
   await page.fill('#m-email', 'nope'); await btn(page, 'Save email').click(); await expect(page.locator('#m-msg')).toHaveText('That doesn\'t look like an email address.');
   await page.fill('#m-email', 'menu@example.com'); await btn(page, 'Save email').click(); await expect(page.locator('#m-msg')).toHaveText('Email saved.');
-  await page.reload(); await btn(page, 'Menu').click(); await expect(page.locator('#m-email')).toHaveValue('menu@example.com');
+  await page.reload(); await btn(page, 'Settings').click(); await expect(page.locator('#m-email')).toHaveValue('menu@example.com');
   await page.fill('#m-email', ''); await btn(page, 'Save email').click(); await expect(page.locator('#m-msg')).toHaveText('Email removed.');
   await page.fill('#m-pass', 'a-new-password'); await btn(page, 'Save password').click(); await expect(page.locator('#m-msg')).toHaveText('Password saved.');
   await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible(); await logIn(page, p.username, 'a-new-password'); await expect(page.locator('#who')).toContainText('Renamed');
@@ -74,7 +74,7 @@ test('admins: requests, roles, password resets and removing accounts', async ({ 
   const [A, R, M, G] = await Promise.all([member(t + 'adm', true), member(t + 'req', false, { admin_request: true }), member(t + 'mem'), member(t + 'gone')]);
   await logIn(page, A.username, A.password);
   await expect(page.locator('#who')).toHaveText(`Test ${run} ${t}adm (admin)`);
-  await btn(page, 'Menu').click();
+  await btn(page, 'Settings').click();
   const adm = page.locator('#menu'), row = name => adm.locator('.ul li', { hasText: `Test ${run} ${name}` });
   await expect(adm).toContainText('Admin requests');
   await adm.locator('.ul').first().locator('li', { hasText: `${t}req` }).getByRole('button', { name: 'Approve' }).click();
@@ -116,6 +116,6 @@ test('forgot password, and opening a reset link', async ({ page }, info) => {
   await page.fill('#a-pass', 'after-the-link'); await page.fill('#a-pass2', 'after-the-link'); await btn(page, 'Save password').click();
   await expect(page.locator('#main')).toBeVisible();
   await page.reload(); await expect(page.locator('#main')).toBeVisible();
-  await btn(page, 'Menu').click(); await btn(page, 'Log out').click();
+  await btn(page, 'Settings').click(); await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible();
   await logIn(page, p.username, 'after-the-link'); await expect(page.locator('#who')).toHaveText(`Test ${run} ${info.project.name[0]}fgt`);
 });

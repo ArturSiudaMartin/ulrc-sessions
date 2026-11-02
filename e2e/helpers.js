@@ -19,5 +19,7 @@ export const helpers = page => ({
   fillBlock: async (blk, o) => { for (const [k, v] of Object.entries(o)) await blk.locator('.b-' + k).fill(v); },
   fillEx: async (blk, o) => { for (const [k, v] of Object.entries(o)) await blk.locator('.x-' + k).fill(v); },
   swap: () => page.evaluate(() => window.ulrcDev.swap()),   // the admin Artur becomes the member Sean, and back
-  menu: () => page.click('#menubtn')
+  // Settings is its own page: the button says Settings to open it and Menu to go back to the sessions
+  settings: async () => { if (await page.locator('#menubtn').textContent() === 'Settings') await page.click('#menubtn'); await expect(page.locator('#menu')).toBeVisible(); },
+  home: async () => { if (await page.locator('#menubtn').textContent() === 'Menu') await page.click('#menubtn'); await expect(page.locator('#main')).toBeVisible(); }
 });

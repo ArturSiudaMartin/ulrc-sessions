@@ -7,7 +7,7 @@ import { MEMBERS, TIMETABLE_NOV_26, SAMPLE_SESSIONS, SAMPLE_PLANS } from './fixt
 // November timetable), and ?mock&examples adds the tester's example sessions and plan.
 const q = new URLSearchParams(location.search), mock = import.meta.env.DEV && q.has('mock'), examples = mock && q.has('examples');
 const store = mock
-  ? memoryStore({ me: 'artur', members: MEMBERS, timetable: TIMETABLE_NOV_26, sessions: examples ? SAMPLE_SESSIONS() : [], plans: examples ? SAMPLE_PLANS() : [] })
+  ? memoryStore({ me: 'artur', members: MEMBERS, timetables: [{ month: '2026-11', ...TIMETABLE_NOV_26 }], sessions: examples ? SAMPLE_SESSIONS() : [], plans: examples ? SAMPLE_PLANS() : [] })
   : supabaseStore(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 const ui = start(store);
 // Lets page tests set up a state directly, and look at the app as the member Sean and back as the admin Artur.

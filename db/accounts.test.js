@@ -81,12 +81,15 @@ test('removing an account: off upcoming sessions, kept on past ones, login delet
 test('the last admin cannot be removed', async () => {
   const others = (await ok(server.from('profiles').select('id').eq('role', 'admin').is('removed_at', null))).map(p => p.id).filter(id => id !== A.id);
   await ok(server.from('profiles').update({ role: 'member' }).in('id', others));
-  const B = await member('b', true);
-  expect(await admin(A, { action: 'remove', user: B.id })).toBe(null);
-  const self = await ok(server.rpc('remove_account', { p_user: A.id }));                // even straight on the server
-  expect(self).toBe('The club must always have at least one admin.');
-  expect((await profile(A.id)).removed_at).toBe(null);
-  await ok(server.from('profiles').update({ role: 'admin' }).in('id', others));
+  try {
+    const B = await member('b', true);
+    expect(await admin(A, { action: 'remove', user: B.id })).toBe(null);
+    const self = await ok(server.rpc('remove_account', { p_user: A.id }));              // even straight on the server
+    expect(self).toBe('The club must always have at least one admin.');
+    expect((await profile(A.id)).removed_at).toBe(null);
+  } finally {   // the real admins get their role back even if the test fails
+    await ok(server.from('profiles').update({ role: 'admin' }).in('id', others));
+  }
 });
 
 test('forgot password: same reply for everyone, at most 3 links an hour', async () => {
