@@ -20,14 +20,16 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await home(); await expect(page.locator('#menu')).toBeHidden();
   await expect(btn('Load example sessions')).toHaveCount(0); await expect(btn('Remove example sessions')).toHaveCount(0);
 
-  // add a session through the form
-  await btn('Add session').click();
+  // add a session through the form; the Add session button is gone while the form is open
+  await btn('Add session').click(); await expect(btn('Add session')).toHaveCount(0);
+  await btn('Cancel').click(); await expect(btn('Add session')).toBeVisible(); await btn('Add session').click();
   await on('2026-11-03'); await page.fill('#f-time', '6:45'); await type('run'); await expect(page.locator('#f-limit-wrap')).toBeHidden();
   await type('weights'); await expect(page.locator('#f-limit-wrap')).toBeVisible();
   await btn('Change').click(); await page.fill('#f-limit', '0'); await submit();
   await expect(err).toBeVisible(); await expect(err).toContainText('limit');
   await page.fill('#f-limit', '6'); await submit();
   await expect(page.locator('form')).toHaveCount(0); await expect(list()).toContainText('06:45'); await expect(list()).toContainText('0 of 6');
+  await expect(btn('Add session')).toBeVisible();                                      // back once it's saved
   // no adding members on their behalf; delete with confirmation
   await expect(btn('Add member')).toHaveCount(0); await expect(page.locator('select[id^="add-"]')).toHaveCount(0);
   await btn('Delete session').click(); await expect(btn('Confirm delete')).toBeVisible(); await btn('Cancel').click(); await expect(list()).toContainText('06:45');

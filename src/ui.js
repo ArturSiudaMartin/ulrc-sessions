@@ -199,8 +199,8 @@ export function start(store) {
     ${id ? '' : `<div class="tt" id="f-tt">${ttHtml(parseDate(v.date))}</div><input type="hidden" id="f-ttkey" value="">`}
     <p class="err" id="f-err" hidden></p>
     <div class="acts"><button class="pri" type="submit">Save</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
-  const panel = () => `<div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}</div>
-    ${editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: CONFIG.defaultLimit }) : ''}`;
+  const panel = () => editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: CONFIG.defaultLimit })   // the button goes while its form is open
+    : `<div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}</div>`;
   const acts = s => {
     const mine = s.signups.find(x => x.member === me()), st = stats(s);
     if (mine) return `<div class="acts">${btn('leave', s, 'Leave')}${s.type === 'erg' ? btn('bike', s, mine.bike ? 'Switch to rowing' : 'Switch to bike', (mine.bike ? st.full : st.bikeFull) ? 'disabled' : '') : ''}</div>`;
