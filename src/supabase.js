@@ -99,7 +99,6 @@ export function supabaseStore(url, key) {
     async users() { const { data, error } = await sb.rpc('admin_users'); return error ? [] : data.filter(u => !u.removed_at); },
     setRole: (user, role) => rpc('set_role', { p_user: user, p_role: role }),
     decideRequest: (user, approve) => rpc('decide_admin_request', { p_user: user, p_approve: approve }),
-    async resetPassword(user, password) { const r = await fn('admin', { action: 'reset', user, password }); return typeof r === 'string' ? r : r.error; },
     async removeAccount(user) { const r = await fn('admin', { action: 'remove', user }); return typeof r === 'string' ? r : r.error; }
   };
 }

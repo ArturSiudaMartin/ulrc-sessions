@@ -7,7 +7,7 @@ import { readTimetable } from './timetable.js';
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
-  let view = 'login', menuOpen = false, users = [], uedit = null;   // uedit is { id, mode: 'reset' | 'remove' } on the Users list
+  let view = 'login', menuOpen = false, users = [], uedit = null;   // uedit is { id } while removing someone on the Users list
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -38,7 +38,7 @@ export function start(store) {
       <div class="acts"><button class="pri" type="submit">Create account</button><button type="button" data-view="login">I already have an account</button></div></form>`,
     forgot: `<form class="form" data-kind="forgot" novalidate><p class="label">Forgot password</p>
       ${nameFields()}${authErr}
-      <p class="mine" id="a-done" role="status">If your account has an email address, we'll send it a link to choose a new password. No email on your account? Ask an admin to reset your password.</p>
+      <p class="mine" id="a-done" role="status">If your account has an email address, we'll send it a link to choose a new password. No email on your account? Nobody else can reset your password, so ask an admin to remove your account, then sign up again.</p>
       <div class="acts"><button class="pri" type="submit">Send reset link</button><button type="button" data-view="login">Back to log in</button></div></form>`
   })[view];
   const newPassHtml = () => `<form class="form" data-kind="newpass" novalidate><p class="label">Choose a new password</p>
@@ -65,11 +65,8 @@ export function start(store) {
   const usersHtml = () => {
     const req = users.filter(u => u.admin_requested);
     const row = u => `<li><div><b>${esc(u.name)}</b><span>${u.role === 'admin' ? 'admin' : 'member'}</span></div>
-      ${uedit && uedit.id === u.id && uedit.mode === 'reset' ? `<form class="form" data-kind="ureset" novalidate data-id="${u.id}">${field('u-pass', 'Temporary password, at least 8 characters', 'autocomplete="off"')}
-        <p class="mine">Tell ${esc(u.name)} this password. They choose their own at their next login.</p>
-        <div class="acts"><button class="sm pri" type="submit">Set password</button>${btn('ucancel', u, 'Cancel', 'class="sm"')}</div></form>`
-      : `<span class="acts">${btn(u.role === 'admin' ? 'mkmember' : 'mkadmin', u, u.role === 'admin' ? 'Make member' : 'Make admin', 'class="sm"')}${btn('ureset', u, 'Reset password', 'class="sm"')}${
-        u.id === me() ? '' : uedit && uedit.id === u.id ? btn('uremoveyes', u, 'Confirm remove', 'class="sm pri"') + btn('ucancel', u, 'Cancel', 'class="sm"') : btn('uremove', u, 'Remove', 'class="sm"')}</span>`}</li>`;
+      <span class="acts">${btn(u.role === 'admin' ? 'mkmember' : 'mkadmin', u, u.role === 'admin' ? 'Make member' : 'Make admin', 'class="sm"')}${
+        u.id === me() ? '' : uedit && uedit.id === u.id ? btn('uremoveyes', u, 'Confirm remove', 'class="sm pri"') + btn('ucancel', u, 'Cancel', 'class="sm"') : btn('uremove', u, 'Remove', 'class="sm"')}</span></li>`;   // nobody can set someone else's password
     return `<p class="label">Users</p>${req.length ? `<p class="mine">Admin requests</p><ul class="adm ul">${req.map(u => `<li><div><b>${esc(u.name)}</b></div>
       <span class="acts">${btn('approve', u, 'Approve', 'class="sm pri"')}${btn('decline', u, 'Decline', 'class="sm"')}</span></li>`).join('')}</ul>` : ''}
       <p class="err" id="u-msg" role="alert" hidden></p><ul class="adm ul">${users.map(row).join('')}</ul>`;
@@ -277,7 +274,7 @@ export function start(store) {
     const account = { approve: () => store.decideRequest(id, true), decline: () => store.decideRequest(id, false),
       mkadmin: () => store.setRole(id, 'admin'), mkmember: () => store.setRole(id, 'member'), uremoveyes: () => store.removeAccount(id) }[act];
     if (account) { b.disabled = true; const err = await account(); uedit = null; await refresh(); return show('u-msg', err); }
-    if (act === 'ureset' || act === 'uremove') { uedit = { id, mode: act.slice(1) }; return render(); }
+    if (act === 'uremove') { uedit = { id }; return render(); }
     if (act === 'ucancel') { uedit = null; return render(); }
     if (act === 'ttcheck') { ttDraft = structuredClone(data.timetables.find(t => t.month === id)); confirmDel = null; return render(); }
     if (act === 'ttadd') { ttDraft.days = readTtForm(b.closest('form')); ttDraft.days[id].push({ type: 'erg', label: 'Ergo', open: true }); return render(); }
@@ -338,11 +335,6 @@ export function start(store) {
       if (err) return show('t-err', err);
       const saved = monthName(ttDraft.month); ttDraft = null; await refresh();
       return show('t-msg', `Saved the ${saved} timetable. It now shows in Add session for those dates.`);
-    }
-    if (kind === 'ureset') {
-      const err = await busy(f, () => store.resetPassword(f.dataset.id, $('u-pass').value));
-      if (!err) { uedit = null; render(); return show('u-msg', 'Temporary password set. They choose their own at their next login.'); }
-      return show('u-msg', err);
     }
     if (f.dataset.kind === 'plans') {   // several plans from one file are checked and then saved together
       const gs = [...f.querySelectorAll('.pgrp')], rs = gs.map(g => validatePlan({ name: g.querySelector('.p-name').value, exercises: readEx(g) }));

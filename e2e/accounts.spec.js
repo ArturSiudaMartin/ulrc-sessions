@@ -1,5 +1,5 @@
 // Accounts in the real app against the Supabase TEST project: sign up, stay logged in, log out, the menu,
-// admin requests and roles, password resets and removing accounts. Everything made here is removed at the end.
+// admin requests and roles, removing accounts, and password resets by email link only. Everything made here is removed at the end.
 import { test, expect } from '@playwright/test';
 import { server, run, ok, keeper, member, track, tidy } from '../db/helpers.js';
 import { press, logIn } from './helpers.js';
@@ -63,7 +63,7 @@ test('the menu: change name, email and password', async ({ page }, info) => {
   await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible(); await logIn(page, renamed, 'a-new-password'); await expect(page.locator('#who')).toContainText('Renamed');   // logs in with the new name
 });
 
-test('admins: requests, roles, password resets and removing accounts', async ({ page, browser }, info) => {
+test("admins: requests, roles and removing accounts, but no setting other people's passwords", async ({ page }, info) => {
   const t = info.project.name[0];
   await keeper();
   const [A, R, M, G] = await Promise.all([member(t + 'adm', true), member(t + 'req', false, { admin_request: true }), member(t + 'mem'), member(t + 'gone')]);
@@ -77,19 +77,9 @@ test('admins: requests, roles, password resets and removing accounts', async ({ 
   expect((await ok(server.from('profiles').select('role').eq('id', R.id)))[0].role).toBe('admin');
   await row(t + 'req').getByRole('button', { name: 'Make member' }).click();
   await expect(row(t + 'req').locator('div span')).toHaveText('member');
-  // reset a member's password, then they must choose their own
-  await row(t + 'mem').getByRole('button', { name: 'Reset password' }).click();
-  await page.fill('#u-pass', 'short'); await btn(page, 'Set password').click(); await expect(page.locator('#u-msg')).toHaveText('The temporary password needs at least 8 characters.');
-  await page.fill('#u-pass', 'temporary-1'); await btn(page, 'Set password').click();
-  await expect(page.locator('#u-msg')).toHaveText('Temporary password set. They choose their own at their next login.');
-  const other = await (await browser.newContext()).newPage();
-  await logIn(other, M, 'temporary-1');
-  await expect(other.locator('form[data-kind=newpass]')).toBeVisible(); await expect(other.locator('#main')).toBeHidden();
-  await other.fill('#a-pass', 'my-own-pass'); await other.fill('#a-pass2', 'my-own-pas'); await btn(other, 'Save password').click();
-  await expect(other.locator('#a-err')).toHaveText('The two passwords are different.');
-  await other.fill('#a-pass2', 'my-own-pass'); await btn(other, 'Save password').click();
-  await expect(other.locator('#main')).toBeVisible(); await expect(other.locator('#who')).toHaveText(`Test ${run} ${t}mem`);
-  await other.reload(); await expect(other.locator('#main')).toBeVisible();              // not asked again
+  // admins can't set anyone's password: there's no button for it, only Make admin/member and Remove
+  await expect(adm.getByRole('button', { name: 'Reset password' })).toHaveCount(0); await expect(page.locator('#u-pass')).toHaveCount(0);
+  await expect(row(t + 'mem').getByRole('button')).toHaveText(['Make admin', 'Remove']);
   // remove an account, with a second tap
   await row(t + 'gone').getByRole('button', { name: 'Remove' }).click();
   await row(t + 'gone').getByRole('button', { name: 'Cancel' }).click();
@@ -108,7 +98,9 @@ test('forgot password, and opening a reset link', async ({ page }, info) => {
   const { properties } = await ok(server.auth.admin.generateLink({ type: 'recovery', email: `${p.username}@users.ulrc.invalid`, options: { redirectTo: 'http://localhost:5174/' } }));
   await page.goto(properties.action_link);
   await expect(page.locator('form[data-kind=newpass]')).toBeVisible();
-  await page.fill('#a-pass', 'after-the-link'); await page.fill('#a-pass2', 'after-the-link'); await btn(page, 'Save password').click();
+  await page.fill('#a-pass', 'after-the-link'); await page.fill('#a-pass2', 'after-the-lin'); await btn(page, 'Save password').click();
+  await expect(page.locator('#a-err')).toHaveText('The two passwords are different.');
+  await page.fill('#a-pass2', 'after-the-link'); await btn(page, 'Save password').click();
   await expect(page.locator('#main')).toBeVisible();
   await page.reload(); await expect(page.locator('#main')).toBeVisible();
   await btn(page, 'Settings').click(); await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible();

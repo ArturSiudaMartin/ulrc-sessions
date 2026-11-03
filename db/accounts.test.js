@@ -1,4 +1,4 @@
-// Accounts on the server: sign-up checks, names, private emails, admin password resets, removing accounts, forgotten passwords.
+// Accounts on the server: sign-up checks, names, private emails, no admin password resets, removing accounts, forgotten passwords.
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { server, client, run, addr, ok, day, keeper, member, track, tidy, again } from './helpers.js';
 
@@ -58,20 +58,16 @@ test('first name and surname together are unique, ignoring case, and can be chan
   N.first = 'test'; N.last = `${run} n f`;
 });
 
-test('admin password reset: a temporary password, then the member must choose their own', async () => {
+test("nobody can set someone else's password, not even admins", async () => {
   const p = await member('reset');
+  expect(await admin(A, { action: 'reset', user: p.id, password: 'temporary1' })).toBe('Unknown action.');
   expect(await admin(M, { action: 'reset', user: p.id, password: 'temporary1' })).toBe('Only admins can do that.');
-  expect(await admin(A, { action: 'reset', user: p.id, password: 'short' })).toBe('The temporary password needs at least 8 characters.');
-  expect(await admin(A, { action: 'reset', user: crypto.randomUUID(), password: 'temporary1' })).toBe('That account no longer exists.');
-  expect(await admin(A, { action: 'reset', user: p.id, password: 'temporary1' })).toBe(null);
   const c = client();
-  expect((await again(() => c.auth.signInWithPassword({ email: addr(p.username), password: p.password }))).error.status).toBe(400);   // the old one stops working
-  await ok(again(() => c.auth.signInWithPassword({ email: addr(p.username), password: 'temporary1' })));
-  expect((await ok(c.rpc('my_account')))[0].must_change_password).toBe(true);
-  await ok(c.auth.updateUser({ password: 'my-own-password' }));
-  await ok(c.rpc('password_changed'));
+  expect((await again(() => c.auth.signInWithPassword({ email: addr(p.username), password: 'temporary1' }))).error.status).toBe(400);
+  await ok(again(() => c.auth.signInWithPassword({ email: addr(p.username), password: p.password })));   // their own password still works
   expect((await ok(c.rpc('my_account')))[0].must_change_password).toBe(false);
-  expect((await client().functions.invoke('admin', { body: { action: 'reset', user: p.id, password: 'temporary1' } })).data.error).toBe('Please sign in again.');
+  await ok(p.c.auth.updateUser({ password: 'my-own-password' }));                        // they change their own
+  await ok(again(() => client().auth.signInWithPassword({ email: addr(p.username), password: 'my-own-password' })));
 });
 
 test('removing an account: off upcoming sessions, kept on past ones, login deleted, name free again', async () => {
