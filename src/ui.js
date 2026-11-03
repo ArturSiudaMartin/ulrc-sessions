@@ -169,7 +169,7 @@ export function start(store) {
     <p class="err" id="f-err" hidden></p>
     <div class="acts"><button class="pri" type="submit">Save these plans</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
   const plist = () => { const l = data.plans.filter(p => !p.deleted); return !l.length ? '' : `<ul class="adm">${l.map(p => `<li><span>${esc(p.name)}</span><span class="acts">${btn('pedit', p, 'Edit', 'class="sm"')}${confirmDel === 'p' + p.id ? btn('pdelyes', p, 'Confirm delete', 'class="sm pri"') + btn('delno', { id: '' }, 'Cancel', 'class="sm"') : btn('pdel', p, 'Delete', 'class="sm"')}</span></li>`).join('')}</ul>`; };
-  const planHtml = id => { const p = data.plans.find(x => x.id === id); return !p ? '' : `<div class="plan"><span class="lbl">${esc(p.name)}</span><ul class="ex">${p.exercises.map(x => `<li><span>${esc(x.name)}${x.notes ? `<i>${esc(x.notes)}</i>` : ''}</span><b>${esc(setsReps(x))}</b></li>`).join('')}</ul></div>`; };
+  const planHtml = (id, shown) => { const p = data.plans.find(x => x.id === id); return !p ? '' : `<div class="plan">${p.name === shown ? '' : `<span class="lbl">${esc(p.name)}</span>`}<ul class="ex">${p.exercises.map(x => `<li><span>${esc(x.name)}${x.notes ? `<i>${esc(x.notes)}</i>` : ''}</span><b>${esc(setsReps(x))}</b></li>`).join('')}</ul></div>`; };
   const ttHtml = iso => {
     const tt = data.timetable;
     if (!iso) return '<p>Enter a date to see the timetable for that day.</p>';
@@ -220,8 +220,9 @@ export function start(store) {
       ${names(s)}
       ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? CONFIG.defaultLimit, blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
         : (canAct ? acts(s) : '') + (adminOn ? tools(s) : '')}</div></li>`; };
-  const wodHtml = day => { const l = wodItems(data.sessions, data.timetable, day);
-    return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}</div>`).join('') : '<p class="none">No workout today</p>'; };
+  const wodHtml = day => { const l = wodItems(data.sessions, data.timetable, data.plans, day);
+    return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}${w.planId ? planHtml(w.planId, w.label) : ''}${
+      w.note ? `<p class="wnote">${esc(w.note)}</p>` : ''}</div>`).join('') : '<p class="none">No workout today</p>'; };
   const render = () => {
     const out = !data, must = !out && data.me.mustChange;
     $('wholine').hidden = out; $('menubtn').hidden = out || must; $('main').hidden = out || must || menuOpen; $('auth').hidden = !out && !must;

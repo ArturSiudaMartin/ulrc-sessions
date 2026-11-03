@@ -214,9 +214,23 @@ export function ttFill(e, plans) {   // the admin still adds the start time
 }
 export const ttSummary = e => e.blocks ? e.blocks.map(blockLine).join('; ') : e.note || (e.plan ? 'Weights plan ' + e.plan : '');
 
-/* The home screen's workout of the day is the pieces of today's erg sessions, in start-time order. */
-export const todaysWork = (sessions, day) => sessions.filter(s => s.date === day && s.type === 'erg' && s.blocks && s.blocks.length)
-  .sort((a, b) => a.time < b.time ? -1 : 1);
-// What the home box shows: today's erg sessions with pieces, then today's timetable erg pieces not yet added as a session.
-export const wodItems = (sessions, tt, day) => todaysWork(sessions, day).map(s => ({ label: s.time, blocks: s.blocks }))
-  .concat(ttFor(tt, day).filter(e => e.type === 'erg' && e.blocks && !sessions.some(s => s.tt === e.key)).map(e => ({ label: e.label + ', from the timetable', blocks: e.blocks })));
+// The home box: each of today's workouts, of every type, without times. Today's sessions in start-time order, then today's
+// timetable sessions not added yet. The same workout on twice (say at 06:15 and 17:00) shows once.
+// A workout is { type, label, blocks?, planId?, note? }: erg pieces, a weights plan, or a run's note.
+const workout = (type, label, blocks, planId, note) => {
+  const w = { type, label };
+  if (type === 'erg' && blocks && blocks.length) w.blocks = blocks;
+  if (type === 'weights' && planId) w.planId = planId;
+  if (note && note !== label && (type === 'run' || (type === 'weights' && !planId))) w.note = note;   // an erg's notes are in its pieces
+  return w;
+};
+export function wodItems(sessions, tt, plans, day) {
+  const entries = ttFor(tt, day), out = [], seen = new Set();
+  const add = w => { const k = JSON.stringify(w); if (!seen.has(k)) { seen.add(k); out.push(w); } };
+  sessions.filter(s => s.date === day).sort((a, b) => a.time < b.time ? -1 : 1).forEach(s => {
+    const e = entries.find(x => x.key === s.tt);   // a session from the timetable keeps the timetable's name, such as GYM 1
+    add(workout(s.type, e ? e.label : TYPES[s.type], s.blocks, s.planId, s.note));
+  });
+  entries.filter(e => !sessions.some(s => s.tt === e.key)).forEach(e => { const v = ttFill(e, plans); add(workout(e.type, e.label, v.blocks, v.planId, v.note)); });
+  return out;
+}

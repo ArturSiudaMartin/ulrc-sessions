@@ -65,8 +65,8 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await editFirst(); await page.locator('form').getByRole('button', { name: 'Remove', exact: true }).click(); await submit();
   await expect(page.locator('#list .blocks')).toHaveCount(0); await expect(list()).toContainText('07:00');   // a session with just a type and a time
 
-  // pieces are for erg only, and the home screen shows today's erg pieces
-  await expect(wod).toContainText('Ergo, from the timetable');
+  // pieces are for erg only; the workout of the day shows today's workouts, with no times
+  await expect(wod.locator('.wk .lbl')).toHaveText(['Ergo']); await expect(wod).toContainText('8 x 500m');   // today's timetable erg
   await expect(btn('Add workout')).toHaveCount(0); await expect(page.locator('#f-warm, #f-wdate')).toHaveCount(0);   // the separate workout form is gone
   await btn('Add session').click(); await expect(page.locator('#f-pieces')).toBeVisible();   // erg is the default
   for (const t of ['run', 'weights']) { await type(t); await expect(page.locator('#f-pieces')).toBeHidden(); }
@@ -78,7 +78,8 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await addErg('18:00', '4'); await addErg('06:30', '6');
   const wt = await wod.textContent();
   expect(wt.includes('6 x 2k, 5 mins Rest, Rate 26') && wt.includes('4 x 2k') && wt.includes('hold the rate')).toBe(true);
-  expect(wt.indexOf('06:30')).toBeLessThan(wt.indexOf('18:00'));                      // start-time order
+  expect(wt.indexOf('6 x 2k')).toBeLessThan(wt.indexOf('4 x 2k'));                    // start-time order
+  expect(/dd:dd/.test(wt)).toBe(false);                                          // but no times
   // pieces typed on an erg form are dropped if the type is changed to run before saving
   await btn('Add session').click(); await on(TODAY); await page.fill('#f-time', '17:00'); await btn('Add pieces').click(); await fillBlock(page.locator('.blk'), { n: '9', piece: '9k' });
   await type('run'); await submit();
@@ -87,6 +88,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await editFirst();                                                                    // first card is today's 06:30 erg
   await expect(page.locator('.blk')).toHaveCount(1);
   await type('weights'); await submit(); await expect(wod).not.toContainText('6 x 2k'); await expect(wod).toContainText('4 x 2k');
+  await expect(wod.locator('.wk .lbl')).toHaveText(['Weights', 'Run', 'Erg', 'Ergo']);   // every type shows: the weights, the 17:00 run and the ergs
   // member view shows the workout but no admin controls
   await swap(); await expect(wod).toContainText('4 x 2k'); await expect(btn('Add session')).toHaveCount(0); await expect(btn('Edit session')).toHaveCount(0); await swap();
 

@@ -1,6 +1,6 @@
 // Port of reference/tests/check.js. Tests run in order and share state, as the original did.
 import { test, assert, vi, beforeAll } from 'vitest';
-import { stats, group, today, clash, join, leave, toggleBike, parseDate, parseTime, periodOf, cleanBlocks, blockLine, validate, todaysWork, wodItems,
+import { stats, group, today, clash, join, leave, toggleBike, parseDate, parseTime, periodOf, cleanBlocks, blockLine, validate, wodItems,
   cleanExercises, setsReps, validatePlan, savePlan, deletePlan, planOptions, ttFor, ttHas, ttFill, ttSummary, recommendPlan,
   parseLine, parseRows, parsePlans, pdfLines, saveSession, removeSession, sameTime, shortName, dayOf, splitSR, addDays, dayName, fmt } from '../src/logic.js';
 import { MEMBERS, TIMETABLE_NOV_26 as TIMETABLE, SAMPLE_SESSIONS, SAMPLE_PLANS } from '../src/fixtures.js';
@@ -102,17 +102,13 @@ test('pieces', () => {
   const sb = saveSession([], wb, null); eq(sb.blocks.length, 1);
   saveSession([sb], validate({ date: '03/11/2026', time: '07:00', type: 'erg', limit: '5', blocks: [] }, 20).value, sb.id); eq('blocks' in sb, false);   // clearing removes them
   eq(SAMPLE_SESSIONS()[1].blocks, [{ n: '6', piece: '2k', rest: '5min', rate: '26' }]);
-  // pieces are for erg only; the home screen's workout is today's erg pieces in time order
+  // pieces are for erg only
   eq('blocks' in validate({ date: '03/11/2026', time: '07:00', type: 'run', blocks: [{ n: '6' }] }, 20).value, false);
   eq('blocks' in validate({ date: '03/11/2026', time: '07:00', type: 'weights', limit: '5', blocks: [{ n: '6' }] }, 20).value, false);
   eq(validate({ date: '03/11/2026', time: '07:00', type: 'erg', limit: '5', blocks: [{ n: '6' }] }, 20).value.blocks, [{ n: '6' }]);
   const eg = saveSession([], validate({ date: '03/11/2026', time: '07:00', type: 'erg', limit: '5', blocks: [{ n: '6' }] }, 20).value, null);
   saveSession([eg], validate({ date: '03/11/2026', time: '07:00', type: 'weights', limit: '5', blocks: [{ n: '6' }] }, 20).value, eg.id);
   eq('blocks' in eg, false);                                                      // erg to weights drops the pieces
-  const TW = [{ id: 'a', date: '2026-11-02', time: '18:00', type: 'erg', blocks: [{ n: '4' }], signups: [] }, { id: 'b', date: '2026-11-02', time: '06:30', type: 'erg', blocks: [{ n: '6' }], signups: [] },
-    { id: 'c', date: '2026-11-02', time: '07:00', type: 'erg', signups: [] }, { id: 'd', date: '2026-11-03', time: '07:00', type: 'erg', blocks: [{ n: '1' }], signups: [] },
-    { id: 'e', date: '2026-11-02', time: '07:00', type: 'run', blocks: [{ n: '1' }], signups: [] }];
-  eq(todaysWork(TW, '2026-11-02').map(s => s.id), ['b', 'a']); eq(todaysWork(TW, '2026-11-09'), []);
 });
 test('weights plans', () => {
   eq([setsReps({ sets: '4', reps: '8' }), setsReps({ sets: '4', reps: '' }), setsReps({ sets: '', reps: 'AMRAP' }), setsReps({ sets: '', reps: '' })], ['4 x 8', '4 sets', 'AMRAP reps', '']);
@@ -214,13 +210,22 @@ test('the plan named after the weekday is recommended', () => {
   eq([ttFill(g1, RP).planId, ttFill(g2, RP).planId, ttFill(g2, RP).note], ['c', 'b', '']);                // exact GYM name first, then the day's plan
   eq([ttFill(g1, [{ id: 'a', name: 'Tuesday' }]).planId, ttFill(g1, []).note], ['a', 'GYM 1']);
 });
-test('the home box falls back to today\'s timetable erg', () => {
-  const wi = (ss, d) => wodItems(ss, TIMETABLE, d).map(w => w.label + ': ' + w.blocks.map(blockLine).join('; '));
-  eq(wi([], '2026-11-02'), ['Ergo, from the timetable: 8 x 500m, 5min Rest, Rate RP']);
-  eq(wi([], '2026-11-04'), ['Ergo, from the timetable: 3 x 18min, 5min Rest, Rate 22/24/26']);      // the run that day is not a workout here
+test('the workout of the day: every workout today, of every type, without times', () => {
+  const show = w => [w.label, w.blocks && w.blocks.map(blockLine).join('; '), w.planId && 'plan ' + w.planId, w.note].filter(Boolean).join(': ');
+  const wi = (ss, d, pl = []) => wodItems(ss, TIMETABLE, pl, d).map(show);
+  const s = (id, time, type, o = {}) => ({ id, date: '2026-11-04', time, type, signups: [], ...o });
+  eq(wi([], '2026-11-02'), ['Ergo: 8 x 500m, 5min Rest, Rate RP']);                   // from the timetable
+  eq(wi([], '2026-11-04'), ['Ergo: 3 x 18min, 5min Rest, Rate 22/24/26', 'Run: 10k Club Run']);   // the erg and the run
+  eq(wi([], '2026-11-03', [{ id: 'g1', name: 'GYM 1', exercises: [] }]), ['Bike/Ergo: 22k UT2', 'GYM 1: plan g1']);   // the erg and the weights
+  eq(wi([], '2026-11-03'), ['Bike/Ergo: 22k UT2', 'GYM 1']);                           // no GYM 1 plan saved yet: just its name
   eq(wi([], '2026-11-08'), []); eq(wi([], '2026-12-25'), []);
-  eq(wi([{ id: 'x', date: '2026-11-02', time: '18:00', type: 'erg', tt: '2026-11-02#0', blocks: [{ n: '8', piece: '500m' }], signups: [] }], '2026-11-02'), ['18:00: 8 x 500m']);   // added: shown once, with its time
-  eq(wi([{ id: 'y', date: '2026-11-02', time: '06:30', type: 'erg', blocks: [{ n: '6', piece: '2k' }], signups: [] }], '2026-11-02'), ['06:30: 6 x 2k', 'Ergo, from the timetable: 8 x 500m, 5min Rest, Rate RP']);
+  const piece = [{ n: '3', piece: '18min' }];
+  eq(wi([s('a', '17:00', 'erg', { tt: '2026-11-04#0', blocks: piece }), s('b', '06:15', 'erg', { tt: '2026-11-04#0', blocks: piece })], '2026-11-04'),
+    ['Ergo: 3 x 18min', 'Run: 10k Club Run']);                                        // added at two times: shown once, with no times
+  eq(wi([s('c', '18:00', 'erg', { blocks: [{ n: '4', piece: '2k' }] }), s('d', '06:30', 'erg', { blocks: [{ n: '6', piece: '2k' }] })], '2026-11-04'),
+    ['Erg: 6 x 2k', 'Erg: 4 x 2k', 'Ergo: 3 x 18min, 5min Rest, Rate 22/24/26', 'Run: 10k Club Run']);   // two different ergs both show, in time order
+  eq(wi([s('e', '07:00', 'weights', { planId: 'p', date: '2026-11-08', note: 'Meet at the gym' }), s('f', '08:00', 'erg', { date: '2026-11-08', note: 'Bring water' })], '2026-11-08'),
+    ['Weights: plan p', 'Erg']);                                                        // notes that aren't the workout stay off
 });
 test('time with a dot', () => {
   eq([parseTime('17.00'), parseTime('7.05'), parseTime(' 06.30 '), parseTime('12.00')], ['17:00', '07:05', '06:30', '12:00']);

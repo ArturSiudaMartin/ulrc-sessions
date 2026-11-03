@@ -29,6 +29,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:16p
 #wod .none{margin:0;color:var(--muted)}
 #wod .lbl{color:var(--muted)}
 .wk{display:flex;flex-direction:column;gap:2px}
+.wnote{margin:0;font-size:17px;font-weight:500;overflow-wrap:anywhere}
 .tabs{display:flex;gap:8px}
 .tabs button[aria-pressed="true"],.pri,.btns button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-green)}
 #list{display:flex;flex-direction:column;gap:24px}
