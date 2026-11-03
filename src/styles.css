@@ -51,6 +51,9 @@ ul{list-style:none;margin:0;padding:0}
 .bl span{font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .names{font-size:15px;color:var(--muted);overflow-wrap:anywhere}
 .names b{color:var(--fg);font-weight:600}
+.att summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--fg);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.att summary .hd,.att[open] summary .sh{display:none}
+.att[open] summary .hd{display:inline}
 .lbl{display:block;font:500 12px/1.6 var(--display);letter-spacing:.14em;text-transform:uppercase}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .what .note{font-size:14px;color:var(--muted);margin-top:8px}

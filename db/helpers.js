@@ -17,17 +17,18 @@ export async function again(f) {
 }
 
 export async function keeper() {   // two test files can add it at the same moment; the second one then finds it there
-  const add = () => server.from('profiles').upsert({ id: KEEPER, name: 'Test keeper', username: 'testkeeper', role: 'admin' });
+  const add = () => server.from('profiles').upsert({ id: KEEPER, name: 'Test keeper', first_name: 'Test', last_name: 'keeper', username: 'testkeeper', role: 'admin' });
   const { error } = await add(); if (error) await ok(add());
 }
+// Test accounts are called "Test <run> <tag>": first name Test, surname "<run> <tag>". The username is the hidden login key.
 export async function member(tag, admin = false, extra = {}) {
-  const username = `t${run}${tag}`, password = crypto.randomUUID();
-  const { user } = await ok(server.auth.admin.createUser({ email: addr(username), password, email_confirm: true, user_metadata: { name: `Test ${run} ${tag}`, ...extra } }));
+  const username = `t${run}${tag}`, password = crypto.randomUUID(), first = 'Test', last = `${run} ${tag}`;
+  const { user } = await ok(server.auth.admin.createUser({ email: addr(username), password, email_confirm: true, user_metadata: { first_name: first, last_name: last, ...extra } }));
   made.push(user.id);
   if (admin) await ok(server.from('profiles').update({ role: 'admin' }).eq('id', user.id));
   const c = client();
   await ok(again(() => c.auth.signInWithPassword({ email: addr(username), password })));
-  return { id: user.id, username, password, c, rpc: async (f, a) => ok(c.rpc(f, a)) };
+  return { id: user.id, username, first, last, password, c, rpc: async (f, a) => ok(c.rpc(f, a)) };
 }
 export const track = id => made.push(id);
 export async function tidy() {

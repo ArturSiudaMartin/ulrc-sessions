@@ -38,7 +38,8 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   // member view hides admin controls
   await open(page, '/?mock&examples');
   await expect(list()).toContainText('4 of 4, plus 1 of 4 on bike');
-  await expect(btn('Remove').first()).toBeVisible(); await swap();
+  await expect(btn('Remove')).toHaveCount(0);                                          // names are behind Show attending
+  await page.locator('.att summary').first().click(); await expect(btn('Remove').first()).toBeVisible(); await swap();
   await expect(btn('Edit session')).toHaveCount(0); await expect(btn('Remove')).toHaveCount(0); await expect(btn('Leave')).toBeVisible(); await expect(btn('Join on bike').first()).toBeVisible();
   await expect(list()).toContainText('You can only be in one morning session at a time.');
   await expect(list()).toContainText('6 x 2k, 5min Rest, Rate 26');                    // members see the example's pieces

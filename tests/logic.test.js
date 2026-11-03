@@ -2,7 +2,7 @@
 import { test, assert, vi, beforeAll } from 'vitest';
 import { stats, group, today, clash, join, leave, toggleBike, parseDate, parseTime, periodOf, cleanBlocks, blockLine, validate, todaysWork, wodItems,
   cleanExercises, setsReps, validatePlan, savePlan, deletePlan, planOptions, ttFor, ttHas, ttFill, ttSummary, recommendPlan,
-  parseLine, parseRows, parsePlans, pdfLines, saveSession, removeSession, sameTime, dayOf, splitSR, addDays, dayName, fmt } from '../src/logic.js';
+  parseLine, parseRows, parsePlans, pdfLines, saveSession, removeSession, sameTime, shortName, dayOf, splitSR, addDays, dayName, fmt } from '../src/logic.js';
 import { MEMBERS, TIMETABLE_NOV_26 as TIMETABLE, SAMPLE_SESSIONS, SAMPLE_PLANS } from '../src/fixtures.js';
 
 const eq = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b));
@@ -16,7 +16,7 @@ test('example sessions: counts, order, sign-up rules', () => {
   eq(join(S, 's6', 'artur', false), 'You can only be in one morning session at a time.');
   eq(join(S, 's2', 'ian', false), 'Session full');
   eq(join(S, 's2', 'ian', true), null);
-  eq(MEMBERS.length, 12);
+  eq(MEMBERS.length, 13);                                                             // two of them are called Daniel
 });
 test('date and time parsing', () => {
   eq([parseDate('02/11/2026'), parseDate('2/1/2026'), parseDate('29/02/2028'), parseDate(' 05/12/2026 ')], ['2026-11-02', '2026-01-02', '2028-02-29', '2026-12-05']);
@@ -248,4 +248,14 @@ test('the same session can run more than once a day, but not twice at the same t
   assert.equal(sameTime(l, v(), 'a'), null);                                         // editing a session doesn't clash with itself
   l.push({ id: 'b', date: '2026-11-04', time: '06:15', type: 'run', signups: [] });
   assert.equal(sameTime(l, v({ type: 'run' }), 'x'), 'There is already a Run session at 06:15 that day. Pick another start time.');
+});
+
+test('session lists show the first name, and the surname too when someone else has the same first name', () => {
+  const m = [{ id: 'a', name: 'Sean Byrne', first: 'Sean', last: 'Byrne' }, { id: 'b', name: 'Sean Murphy', first: 'sean', last: 'Murphy' },
+    { id: 'c', name: 'Liam Walsh', first: 'Liam', last: 'Walsh' }, { id: 'd', name: 'Liam Old', first: 'Liam', last: 'Old', removed_at: '2026-01-01' }, { id: 'e', name: 'Artur' }];
+  assert.equal(shortName(m, 'a'), 'Sean Byrne'); assert.equal(shortName(m, 'b'), 'Sean Murphy');   // capitals don't matter
+  assert.equal(shortName(m, 'c'), 'Liam');                                                         // a removed Liam doesn't count
+  assert.equal(shortName(m, 'd'), 'Liam Old');                                                     // but on past sessions he still needs his surname
+  assert.equal(shortName(m, 'e'), 'Artur');                                                        // an older account with no surname yet
+  assert.equal(shortName(m, 'zz'), '');
 });

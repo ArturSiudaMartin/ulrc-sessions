@@ -29,6 +29,7 @@ test('members read sessions and names, but never usernames', async () => {
   const s = await session({});
   expect((await ok(M.c.from('sessions').select('id').eq('id', s.id))).length).toBe(1);
   expect((await ok(M.c.from('profiles').select('name').eq('id', A.id)))[0].name).toBe(`Test ${run} a`);
+  expect((await ok(M.c.from('profiles').select('first_name, last_name').eq('id', A.id)))[0]).toEqual({ first_name: 'Test', last_name: `${run} a` });
   expect((await M.c.from('profiles').select('username')).error).toBeTruthy();
   expect((await M.c.from('profiles').select('*')).error).toBeTruthy();
 });
@@ -177,13 +178,13 @@ test('weights plans: checked, edited in place, deleted but kept on sessions', as
 
 test('signing up makes a member; ticking the admin box only makes a request', async () => {
   const c = client(), username = `t${run}new`;
-  const { data, error } = await again(() => c.auth.signUp({ email: addr(username), password: crypto.randomUUID(), options: { data: { name: `Test ${run} new`, admin_request: true } } }));
+  const { data, error } = await again(() => c.auth.signUp({ email: addr(username), password: crypto.randomUUID(), options: { data: { first_name: 'Test', last_name: `${run} new`, admin_request: true } } }));
   expect(error).toBe(null); track(data.user.id);
   expect(data.session).toBeTruthy();                                                    // no email confirmation needed
   const me = (await ok(server.from('profiles').select().eq('id', data.user.id)))[0];
-  expect([me.name, me.username, me.role, me.admin_requested]).toEqual([`Test ${run} new`, username, 'member', true]);
+  expect([me.name, me.first_name, me.last_name, me.username, me.role, me.admin_requested]).toEqual([`Test ${run} new`, 'Test', `${run} new`, username, 'member', true]);
   expect(await ok(c.rpc('set_role', { p_user: data.user.id, p_role: 'admin' }))).toBe('Only admins can do that.');
-  expect((await again(() => c.auth.signUp({ email: `x${run}@gmail.com`, password: crypto.randomUUID(), options: { data: { name: `X ${run}` } } }))).error).toBeTruthy();   // no real emails
+  expect((await again(() => c.auth.signUp({ email: `x${run}@gmail.com`, password: crypto.randomUUID(), options: { data: { first_name: 'X', last_name: run } } }))).error).toBeTruthy();   // no real emails
   expect((await again(() => c.auth.signUp({ email: addr(`t${run}noname`), password: crypto.randomUUID() }))).error).toBeTruthy();   // a name is required
   const list = await A.rpc('admin_users');
   expect(list.find(u => u.id === data.user.id)).toMatchObject({ username, admin_requested: true, role: 'member' });

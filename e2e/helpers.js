@@ -20,9 +20,9 @@ export async function press(page, name) {
     await page.waitForTimeout(1000);
   }
 }
-export async function logIn(page, username, password, remember = true) {
+export async function logIn(page, who, password, remember = true) {   // who: { first, last }
   await page.goto('/');
-  await page.fill('#a-user', username); await page.fill('#a-pass', password); await page.setChecked('#a-remember', remember); await press(page, 'Log in');
+  await page.fill('#a-first', who.first); await page.fill('#a-last', who.last); await page.fill('#a-pass', password); await page.setChecked('#a-remember', remember); await press(page, 'Log in');
 }
 export const helpers = page => ({
   btn: t => page.getByRole('button', { name: t, exact: true }),

@@ -1,6 +1,6 @@
 /* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
 import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN,
-  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime } from './logic.js';
+  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime, shortName } from './logic.js';
 import { fileRows, pdfPages } from './reader.js';
 import { readTimetable } from './timetable.js';
 
@@ -12,30 +12,32 @@ export function start(store) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* Signed out: log in, create an account, forgotten password. Signed in after a reset: choose a new password. */
-  const PRIVACY = `What ULRC stores: your name, your username, your password (only in a scrambled form nobody can read back),
+  const PRIVACY = `What ULRC stores: your first name and surname, your password (only in a scrambled form nobody can read back),
     the sessions you sign up to and, if you add one, your email address. Everyone in the club sees your name on the sessions you join.
     Your email is used only to send you a password reset link, and nobody else can see it, not even admins.
     The data is kept in the EU (Ireland) by Supabase, the service the app runs on. To have your account deleted, ask a club admin.
     Your name then comes off upcoming sessions but stays on past ones.`;
   const field = (id, label, extra = '') => `<label class="f">${label}<input id="${id}" ${extra}></label>`;
   const authErr = '<p class="err" id="a-err" role="alert" hidden></p>';
+  const nameFields = (f = '', l = '', id = 'a') => `<div class="two">${field(id + '-first', 'First name', `value="${esc(f)}" maxlength="30" autocomplete="given-name"`)}
+    ${field(id + '-last', 'Surname', `value="${esc(l)}" maxlength="29" autocomplete="family-name"`)}</div>`;
   const rememberBox = '<label class="chk"><input type="checkbox" id="a-remember" checked><span>Remember me on this device</span></label>';
   const authHtml = () => ({
     login: `<form class="form" data-kind="login" novalidate><p class="label">Log in</p>
-      ${field('a-user', 'Username', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}
+      ${nameFields()}
       ${field('a-pass', 'Password', 'type="password" autocomplete="current-password"')}${rememberBox}${authErr}
       <div class="acts"><button class="pri" type="submit">Log in</button></div>
       <div class="acts"><button type="button" data-view="signup">Create an account</button><button type="button" data-view="forgot">Forgot password</button></div></form>`,
     signup: `<form class="form" data-kind="signup" novalidate><p class="label">Create an account</p>
-      ${field('a-name', 'Name, shown to everyone on session lists', 'autocomplete="name" maxlength="60" placeholder="For example Luke Fitzgerald"')}
-      ${field('a-user', 'Username, to log in', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"')}
+      <p class="mine">You log in with your first name and surname. Session lists show your first name, and your surname too if someone else in the club has the same first name.</p>
+      ${nameFields()}
       ${field('a-pass', 'Password, at least 8 characters', 'type="password" autocomplete="new-password"')}
       ${field('a-email', 'Email (optional), only for resetting your password', 'type="email" autocomplete="email" maxlength="254"')}
       <label class="chk"><input type="checkbox" id="a-admin"><span>I'd like to be an admin (only Captains should be admins)</span></label>${rememberBox}
       <p class="mine">${PRIVACY}</p>${authErr}
       <div class="acts"><button class="pri" type="submit">Create account</button><button type="button" data-view="login">I already have an account</button></div></form>`,
     forgot: `<form class="form" data-kind="forgot" novalidate><p class="label">Forgot password</p>
-      ${field('a-user', 'Username', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}${authErr}
+      ${nameFields()}${authErr}
       <p class="mine" id="a-done" role="status">If your account has an email address, we'll send it a link to choose a new password. No email on your account? Ask an admin to reset your password.</p>
       <div class="acts"><button class="pri" type="submit">Send reset link</button><button type="button" data-view="login">Back to log in</button></div></form>`
   })[view];
@@ -51,7 +53,7 @@ export function start(store) {
     ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}${plist()}${store.saveTimetable ? ttSection() : ''}${store.users ? usersHtml() : ''}` : ''}
     ${store.logOut ? '<div class="acts"><button type="button" data-act="logout">Log out</button></div>' : ''}`;
   const accountHtml = () => `<p class="label">Your account</p>
-    <form class="form" data-kind="name" novalidate>${field('m-name', 'Your name', `value="${esc(data.me.name)}" maxlength="60" autocomplete="name"`)}
+    <form class="form" data-kind="name" novalidate>${nameFields(data.me.first, data.me.last, 'm')}
       <div class="acts"><button class="sm" type="submit">Save name</button></div></form>
     <form class="form" data-kind="pass" novalidate>${field('m-pass', 'New password, at least 8 characters', 'type="password" autocomplete="new-password"')}
       <div class="acts"><button class="sm" type="submit">Save password</button></div></form>
@@ -62,13 +64,13 @@ export function start(store) {
   /* Admins: everyone's account. */
   const usersHtml = () => {
     const req = users.filter(u => u.admin_requested);
-    const row = u => `<li><div><b>${esc(u.name)}</b><span>${esc(u.username)}, ${u.role === 'admin' ? 'admin' : 'member'}</span></div>
+    const row = u => `<li><div><b>${esc(u.name)}</b><span>${u.role === 'admin' ? 'admin' : 'member'}</span></div>
       ${uedit && uedit.id === u.id && uedit.mode === 'reset' ? `<form class="form" data-kind="ureset" novalidate data-id="${u.id}">${field('u-pass', 'Temporary password, at least 8 characters', 'autocomplete="off"')}
         <p class="mine">Tell ${esc(u.name)} this password. They choose their own at their next login.</p>
         <div class="acts"><button class="sm pri" type="submit">Set password</button>${btn('ucancel', u, 'Cancel', 'class="sm"')}</div></form>`
       : `<span class="acts">${btn(u.role === 'admin' ? 'mkmember' : 'mkadmin', u, u.role === 'admin' ? 'Make member' : 'Make admin', 'class="sm"')}${btn('ureset', u, 'Reset password', 'class="sm"')}${
         u.id === me() ? '' : uedit && uedit.id === u.id ? btn('uremoveyes', u, 'Confirm remove', 'class="sm pri"') + btn('ucancel', u, 'Cancel', 'class="sm"') : btn('uremove', u, 'Remove', 'class="sm"')}</span>`}</li>`;
-    return `<p class="label">Users</p>${req.length ? `<p class="mine">Admin requests</p><ul class="adm ul">${req.map(u => `<li><div><b>${esc(u.name)}</b><span>${esc(u.username)}</span></div>
+    return `<p class="label">Users</p>${req.length ? `<p class="mine">Admin requests</p><ul class="adm ul">${req.map(u => `<li><div><b>${esc(u.name)}</b></div>
       <span class="acts">${btn('approve', u, 'Approve', 'class="sm pri"')}${btn('decline', u, 'Decline', 'class="sm"')}</span></li>`).join('')}</ul>` : ''}
       <p class="err" id="u-msg" role="alert" hidden></p><ul class="adm ul">${users.map(row).join('')}</ul>`;
   };
@@ -132,7 +134,8 @@ export function start(store) {
     }
     input.value = '';
   }
-  const nameOf = id => (data.members.find(m => m.id === id) || { name: '' }).name;
+  const nameOf = id => shortName(data.members, id);
+  const openAtt = new Set();   // sessions whose attending list is open, kept open when the list redraws
   const btn = (act, s, text, extra = '') => `<button type="button" ${extra} data-act="${act}" data-id="${s.id}">${text}</button>`;
   const opt = (val, label, cur) => `<option value="${val}"${val === cur ? ' selected' : ''}>${label}</option>`;
   const blocksHtml = bl => bl && bl.length ? `<div class="blocks">${bl.map(b => `<div class="bl">${blockLine(b) ? `<b>${esc(blockLine(b))}</b>` : ''}${b.notes ? `<span>${esc(b.notes)}</span>` : ''}</div>`).join('')}</div>` : '';
@@ -208,8 +211,9 @@ export function start(store) {
     return `<div class="acts">${btn('join', s, 'Join', 'class="pri"' + (st.full ? ' disabled' : ''))}${s.type === 'erg' ? btn('joinbike', s, st.bikeFull ? 'Bikes full' : 'Join on bike', st.bikeFull ? 'disabled' : '') : ''}</div>`;
   };
   const who = x => { const t = esc(nameOf(x.member)) + (x.bike ? ' (bike)' : ''); return x.member === me() ? `<b>${t}</b>` : t; };
-  const names = s => !adminOn ? `<p class="names"><span class="lbl">Signed up</span>${s.signups.length ? s.signups.map(who).join(', ') : 'No one yet'}</p>`
-    : `<div class="names"><span class="lbl">Signed up</span>${s.signups.length ? `<ul class="adm">${s.signups.map(x => `<li><span>${who(x)}</span><button class="sm" type="button" data-act="adminremove" data-id="${s.id}" data-m="${x.member}">Remove</button></li>`).join('')}</ul>` : 'No one yet'}</div>`;
+  const names = s => !s.signups.length ? '<p class="names">No one signed up yet</p>'
+    : `<details class="names att" data-id="${s.id}"${openAtt.has(s.id) ? ' open' : ''}><summary><span class="sh">Show attending</span><span class="hd">Hide attending</span></summary>${!adminOn ? `<p>${s.signups.map(who).join(', ')}</p>`
+      : `<ul class="adm">${s.signups.map(x => `<li><span>${who(x)}</span><button class="sm" type="button" data-act="adminremove" data-id="${s.id}" data-m="${x.member}">Remove</button></li>`).join('')}</ul>`}</details>`;
   const tools = s => `<div class="acts">${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
   const card = (s, canAct) => { const st = stats(s); return `<li class="sess">
     <div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
@@ -253,8 +257,8 @@ export function start(store) {
     try { return await work(); } finally { b.disabled = false; }
   }
   const accountForms = {
-    login: () => store.logIn($('a-user').value, $('a-pass').value, $('a-remember').checked),
-    signup: () => store.signUp({ name: $('a-name').value, username: $('a-user').value, password: $('a-pass').value, email: $('a-email').value, adminRequest: $('a-admin').checked, rememberMe: $('a-remember').checked }),
+    login: () => store.logIn($('a-first').value, $('a-last').value, $('a-pass').value, $('a-remember').checked),
+    signup: () => store.signUp({ first: $('a-first').value, last: $('a-last').value, password: $('a-pass').value, email: $('a-email').value, adminRequest: $('a-admin').checked, rememberMe: $('a-remember').checked }),
     newpass: () => $('a-pass').value !== $('a-pass2').value ? 'The two passwords are different.' : store.changePassword($('a-pass').value)
   };
 
@@ -263,6 +267,7 @@ export function start(store) {
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
   $('menubtn').onclick = () => { menuOpen = !menuOpen; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; render(); scrollTo(0, 0); };
   const app = $('app');
+  app.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('att')) d.open ? openAtt.add(d.dataset.id) : openAtt.delete(d.dataset.id); }, true);
   app.addEventListener('click', async e => {
     if (e.target.dataset.tab) { tab = e.target.dataset.tab; return render(); }
     if (e.target.dataset.view) { view = e.target.dataset.view; return render(); }
@@ -314,12 +319,12 @@ export function start(store) {
       return refresh();
     }
     if (kind === 'forgot') {
-      const err = await busy(f, () => store.forgotPassword($('a-user').value));
+      const err = await busy(f, () => store.forgotPassword($('a-first').value, $('a-last').value));
       show('a-err', err); if (!err) $('a-done').textContent = 'Thanks. If that account has an email address, a reset link is on its way. It works for one hour.';
       return;
     }
     if (kind === 'name' || kind === 'pass' || kind === 'email') {   // the menu
-      const err = await busy(f, () => kind === 'name' ? store.changeName($('m-name').value) : kind === 'pass' ? store.changePassword($('m-pass').value) : store.setEmail($('m-email').value));
+      const err = await busy(f, () => kind === 'name' ? store.changeName($('m-first').value, $('m-last').value) : kind === 'pass' ? store.changePassword($('m-pass').value) : store.setEmail($('m-email').value));
       const text = err || { name: 'Name saved.', pass: 'Password saved.', email: $('m-email').value.trim() ? 'Email saved.' : 'Email removed.' }[kind];
       if (!err) await refresh();   // redraws the menu, so the message comes after
       $('m-msg').className = err ? 'err' : 'ok'; show('m-msg', text);

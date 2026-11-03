@@ -5,8 +5,9 @@ export const MEMBERS = [
   { id: 'artur', name: 'Artur', admin: true }, { id: 'daniel', name: 'Daniel Daly', admin: true },
   { id: 'sean', name: 'Sean' }, { id: 'liam', name: 'Liam' }, { id: 'luke', name: 'Luke Fitzgerald' },
   { id: 'glen', name: 'Glen' }, { id: 'adam', name: 'Adam' }, { id: 'eoin', name: 'Eoin' },
-  { id: 'rowan', name: 'Rowan' }, { id: 'bill', name: 'Bill' }, { id: 'sq', name: 'SQ' }, { id: 'ian', name: 'Ian' }
-];
+  { id: 'rowan', name: 'Rowan' }, { id: 'bill', name: 'Bill' }, { id: 'sq', name: 'SQ' }, { id: 'ian', name: 'Ian' },
+  { id: 'danielb', name: 'Daniel Burke' }   // a second Daniel, so session lists show both Daniels with their surname
+].map(m => ({ ...m, first: m.name.split(' ')[0], last: m.name.split(' ').slice(1).join(' ') }));
 
 // The November 2026 timetable as read from reference/Nov_26.pdf. Each day lists its first-row session, then its last-row session.
 const UT2 = (erg, bike) => ({ type: 'erg', label: 'Bike/Ergo', blocks: [{ piece: erg + ' UT2', notes: `Or ${bike} on the C2 bike` }] });

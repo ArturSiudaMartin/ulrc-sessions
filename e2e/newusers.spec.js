@@ -1,19 +1,19 @@
 // New accounts in the real app against the Supabase TEST project: a member and an admin who just signed up see the same
 // page and the same sessions as an account that was already there, and can join. Also "Remember me". Everything made here is removed at the end.
 import { test, expect } from '@playwright/test';
-import { server, run, ok, keeper, member, track, tidy, day } from '../db/helpers.js';
+import { server, run, ok, keeper, member, track, tidy, day, addr } from '../db/helpers.js';
 import { press, logIn } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(tidy);
 const btn = (page, t) => page.getByRole('button', { name: t, exact: true });
 
-async function signUp(page, name, username, admin = false) {
+async function signUp(page, who, admin = false) {
   await page.goto('/'); await btn(page, 'Create an account').click();
-  await page.fill('#a-name', name); await page.fill('#a-user', username); await page.fill('#a-pass', 'a-good-password');
+  await page.fill('#a-first', who.first); await page.fill('#a-last', who.last); await page.fill('#a-pass', 'a-good-password');
   if (admin) await page.check('#a-admin');
-  await press(page, 'Create account'); await expect(page.locator('#who')).toHaveText(name);
-  const [p] = await ok(server.from('profiles').select('id').eq('username', username)); track(p.id); return p.id;
+  await press(page, 'Create account'); await expect(page.locator('#who')).toHaveText(`${who.first} ${who.last}`);
+  const [p] = await ok(server.from('profiles').select('id').eq('first_name', who.first).eq('last_name', who.last)); track(p.id); return p.id;
 }
 // What a card says, without its buttons. Other test runs' sessions come and go, so they're left out.
 const cards = (page, mine) => page.locator('#list section').evaluateAll((secs, mine) => secs.flatMap(sec => [...sec.querySelectorAll('.sess')].map(c => {
@@ -31,13 +31,18 @@ test('new members and admins see the same page and sessions as everyone else, an
 
   const page = async () => (await browser.newContext()).newPage();
   const [old, mem, adm] = await Promise.all([page(), page(), page()]);
-  await logIn(old, A.username, A.password); await expect(old.locator('#who')).toHaveText(`Test ${run} ${t}old (admin)`);
-  const memName = `E2E ${run} ${t} Newmember`, admName = `E2E ${run} ${t} Newadmin`;
-  await signUp(mem, memName, `t${run}${t}nm`);
-  const admId = await signUp(adm, admName, `t${run}${t}na`, true);
+  await logIn(old, A, A.password); await expect(old.locator('#who')).toHaveText(`Test ${run} ${t}old (admin)`);
+  // the member's first name is theirs alone; someone else has the admin's first name, so the admin's surname shows too
+  const memWho = { first: `M${run}${t}`, last: 'Newmember' }, admWho = { first: `D${run}${t}`, last: 'Newadmin' };
+  const { user: twin } = await ok(server.auth.admin.createUser({ email: addr(`t${run}${t}twin`), password: crypto.randomUUID(), email_confirm: true, user_metadata: { first_name: admWho.first, last_name: 'Twin' } }));
+  track(twin.id);
+  const memName = memWho.first, admName = `${admWho.first} ${admWho.last}`;   // as session lists show them
+  await signUp(mem, memWho);
+  const admId = await signUp(adm, admWho, true);
   await expect(adm.locator('#admin')).toBeHidden();                                    // a member until an admin approves
   expect(await A.rpc('decide_admin_request', { p_user: admId, p_approve: true })).toBe(null);
   await adm.reload(); await expect(adm.locator('#who')).toHaveText(admName + ' (admin)');
+  await expect(mem.locator('#who')).toHaveText(`${memWho.first} ${memWho.last}`);   // your own full name at the top
 
   // the same page: workout of the day, tabs, list; admin controls for admins only
   for (const p of [old, mem, adm]) {
@@ -60,8 +65,16 @@ test('new members and admins see the same page and sessions as everyone else, an
   await card(mem).getByRole('button', { name: 'Join', exact: true }).click(); await expect(card(mem)).toContainText(memName);
   await card(adm).getByRole('button', { name: 'Join on bike', exact: true }).click(); await expect(card(adm)).toContainText(admName + ' (bike)');
   await expect(card(adm)).toContainText('1 of 20, plus 1 of 4 on bike');
-  for (const p of [old, mem, adm]) { await p.reload(); await expect(card(p).locator('.names')).toContainText(memName); await expect(card(p).locator('.names')).toContainText(admName + ' (bike)'); }
-  await expect(card(mem).locator('.names')).toContainText(`${memName}, ${admName} (bike)`);   // in the order they joined
+  for (const p of [old, mem, adm]) {
+    await p.reload(); const att = card(p).locator('.names');
+    await expect(att.locator('summary')).toHaveText('Show attending', { useInnerText: true }); await expect(att.locator('p, ul')).toBeHidden();   // closed until opened
+    await att.locator('summary').click(); await expect(att.locator('summary')).toHaveText('Hide attending', { useInnerText: true });
+    await expect(att).toContainText(memName); await expect(att).not.toContainText(memWho.last);   // first name only
+    await expect(att).toContainText(admName + ' (bike)');                              // first name and surname: there are two of that first name
+  }
+  await expect(card(mem).locator('.names p')).toHaveText(`${memName}, ${admName} (bike)`);   // in the order they joined
+  await expect(card(mem).locator('.names b')).toHaveText(memName);                     // your own name in bold
+  await card(mem).locator('.names summary').click(); await expect(card(mem).locator('.names p')).toBeHidden();   // and closes again
   await expect(mem.locator('#list .mine')).toContainText('You are signed up to');
   await card(mem).getByRole('button', { name: 'Leave', exact: true }).click(); await expect(card(mem)).not.toContainText(memName);
   const [s] = await ok(server.from('sessions').select('signups(member)').eq('note', note));
@@ -74,15 +87,15 @@ test('remember me keeps the login after the browser closes; without it the login
   await btn(page, 'Create an account').click(); await expect(page.locator('#a-remember')).toBeChecked();
   const reopen = async () => { const n = await (await browser.newContext({ storageState: await page.context().storageState() })).newPage(); await n.goto('/'); return n; };
 
-  await logIn(page, p.username, p.password); await expect(page.locator('#main')).toBeVisible();
+  await logIn(page, p, p.password); await expect(page.locator('#main')).toBeVisible();
   await expect((await reopen()).locator('#main')).toBeVisible();                       // still logged in after closing the browser
 
   await btn(page, 'Settings').click(); await btn(page, 'Log out').click();
-  await logIn(page, p.username, p.password, false); await expect(page.locator('#main')).toBeVisible();
+  await logIn(page, p, p.password, false); await expect(page.locator('#main')).toBeVisible();
   await page.reload(); await expect(page.locator('#main')).toBeVisible();              // still logged in in the same tab
   const n = await reopen();
   await expect(n.locator('form[data-kind=login]')).toBeVisible(); await expect(n.locator('#main')).toBeHidden();   // closing the browser logs out
 
   await btn(page, 'Settings').click(); await btn(page, 'Log out').click();             // and ticking it again remembers again
-  await logIn(page, p.username, p.password); await expect((await reopen()).locator('#main')).toBeVisible();
+  await logIn(page, p, p.password); await expect((await reopen()).locator('#main')).toBeVisible();
 });

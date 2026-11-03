@@ -32,6 +32,12 @@ export function group(sessions, day) {   // a session stays upcoming for the who
 
 /* Member sign-up rules. Each action returns null on success, or the reason it was refused. */
 const find = (sessions, id) => sessions.find(x => x.id === id);
+/* On session lists a member shows by first name, with the surname too when another current member has the same first name. */
+const firstOf = m => (m.first || m.name.split(' ')[0]).toLowerCase();
+export function shortName(members, id) {
+  const m = members.find(x => x.id === id); if (!m) return '';
+  return members.some(x => x.id !== id && !x.removed_at && firstOf(x) === firstOf(m)) ? m.name : m.first || m.name.split(' ')[0];
+}
 export const clash = (sessions, s, m) => s.type !== 'run' && sessions.some(o => o.id !== s.id && o.type !== 'run' &&
   o.date === s.date && o.period === s.period && o.signups.some(x => x.member === m));   // runs are exempt
 export function join(sessions, id, m, bike) {

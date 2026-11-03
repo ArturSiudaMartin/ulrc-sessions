@@ -2,8 +2,10 @@
    Every action resolves to null on success, or the reason it was refused. */
 import { createClient } from '@supabase/supabase-js';
 
-const DOMAIN = '@users.ulrc.invalid';   // logins need an email, so each username gets a made-up one; real emails are kept apart
+const DOMAIN = '@users.ulrc.invalid';   // logins need an email, so each account gets a made-up one from a hidden login key; real emails are kept apart
 const NO_CONNECTION = 'No connection. Check your connection and try again.';
+const WRONG = 'Wrong name or password.';
+const newKey = () => 'u' + [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');   // the hidden login key
 
 // "Remember me" keeps the login on the device. Without it the login lives in this tab only and ends when the browser closes.
 const TAB_ONLY = 'ulrc-tab-only';
@@ -21,7 +23,7 @@ export function supabaseStore(url, key) {
   const rpc = async (f, a) => { const { data, error } = await sb.rpc(f, a); return error ? NO_CONNECTION : data; };
   const fn = async (name, body) => { const { data, error } = await sb.functions.invoke(name, { body }); return error ? NO_CONNECTION : data; };
   const loginError = e => e.status === 429 ? 'Too many tries. Wait a few minutes and try again.'
-    : /invalid login/i.test(e.message) ? 'Wrong username or password.' : NO_CONNECTION;
+    : /invalid login/i.test(e.message) ? WRONG : NO_CONNECTION;
 
   const toSession = s => {
     const o = { id: s.id, date: s.day, time: s.start_time, period: s.period, type: s.type,
@@ -39,16 +41,16 @@ export function supabaseStore(url, key) {
       await ready;
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
-      const [me, members, sessions, plans, tts] = await Promise.all([sb.rpc('my_account'), sb.from('profiles').select('id, name, removed_at'),
+      const [me, members, sessions, plans, tts] = await Promise.all([sb.rpc('my_account'), sb.from('profiles').select('id, name, first_name, last_name, removed_at'),
         sb.from('sessions').select('*, signups(member, bike, seq)'), sb.from('plans').select('*').order('seq'), sb.from('timetables').select('month, source, days').order('month')]);
       const err = [me, members, sessions, plans, tts].find(r => r.error);
       if (err) throw new Error(NO_CONNECTION);
       const m = me.data[0];
       if (!m) { await sb.auth.signOut(); return null; }   // the account was removed
       return {
-        me: { id: m.id, name: m.name, username: m.username, admin: m.role === 'admin', adminRequested: m.admin_requested,
+        me: { id: m.id, name: m.name, first: m.first_name, last: m.last_name, admin: m.role === 'admin', adminRequested: m.admin_requested,
           mustChange: m.must_change_password || recovering, email: m.email || '' },
-        members: members.data, sessions: sessions.data.map(toSession),
+        members: members.data.map(p => ({ id: p.id, name: p.name, first: p.first_name, last: p.last_name, removed_at: p.removed_at })), sessions: sessions.data.map(toSession),
         plans: plans.data.map(p => ({ id: p.id, name: p.name, exercises: p.exercises, ...(p.deleted ? { deleted: true } : {}) })),
         timetables: tts.data.map(t => ({ month: t.month.slice(0, 7), source: t.source, days: t.days })),
         timetable: { days: Object.assign({}, ...tts.data.map(t => t.days)) }
@@ -66,17 +68,21 @@ export function supabaseStore(url, key) {
     deleteTimetable: month => rpc('delete_timetable', { p_month: month + '-01' }),
 
     // Accounts
-    async signUp({ name, username, password, email, adminRequest, rememberMe = true }) {
-      const u = username.trim().toLowerCase(), bad = await rpc('check_signup', { p_username: u, p_name: name });
+    async signUp({ first, last, password, email, adminRequest, rememberMe = true }) {
+      const bad = await rpc('check_signup', { p_first: first, p_last: last });
       if (bad) return bad;
       if (password.length < 8) return 'The password needs at least 8 characters.';
       remember(rememberMe);
-      const { error } = await sb.auth.signUp({ email: u + DOMAIN, password, options: { data: { name: name.trim(), contact_email: email.trim(), admin_request: !!adminRequest } } });
-      return !error ? null : /registered/i.test(error.message) ? 'That username is taken. Pick another one.' : error.status === 429 ? loginError(error) : NO_CONNECTION;
+      const { error } = await sb.auth.signUp({ email: newKey() + DOMAIN, password,
+        options: { data: { first_name: first.trim(), last_name: last.trim(), contact_email: email.trim(), admin_request: !!adminRequest } } });
+      return !error ? null : error.status === 429 ? loginError(error) : NO_CONNECTION;
     },
-    async logIn(username, password, rememberMe = true) {
+    async logIn(first, last, password, rememberMe = true) {
+      const { data: key, error: e } = await sb.rpc('login_name', { p_first: first, p_last: last });
+      if (e) return NO_CONNECTION;
+      if (!key) return WRONG;
       remember(rememberMe);
-      const { error } = await sb.auth.signInWithPassword({ email: username.trim().toLowerCase() + DOMAIN, password });
+      const { error } = await sb.auth.signInWithPassword({ email: key + DOMAIN, password });
       return error ? loginError(error) : null;
     },
     async logOut() { await sb.auth.signOut(); return null; },
@@ -87,9 +93,9 @@ export function supabaseStore(url, key) {
       recovering = false;
       return rpc('password_changed');
     },
-    changeName: name => rpc('change_name', { p_name: name }),
+    changeName: (first, last) => rpc('change_name', { p_first: first, p_last: last }),
     setEmail: email => rpc('set_my_email', { p_email: email }),
-    async forgotPassword(username) { const r = await fn('forgot-password', { username, redirect: location.origin + location.pathname }); return r === NO_CONNECTION ? r : null; },
+    async forgotPassword(first, last) { const r = await fn('forgot-password', { first, last, redirect: location.origin + location.pathname }); return r === NO_CONNECTION ? r : null; },
     async users() { const { data, error } = await sb.rpc('admin_users'); return error ? [] : data.filter(u => !u.removed_at); },
     setRole: (user, role) => rpc('set_role', { p_user: user, p_role: role }),
     decideRequest: (user, approve) => rpc('decide_admin_request', { p_user: user, p_approve: approve }),
