@@ -3,9 +3,10 @@
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { server, client, run, KEEPER, addr, ok, day, keeper, member, track, tidy, again } from './helpers.js';
 let A, B, M, N, O;   // admins A and B; members M, N and O
+let at = 0;   // each session gets its own start time unless the test picks one: the same session can't run twice at the same time
 async function session(f) {   // creates a session as admin A and returns it
   const note = `test ${run} ${crypto.randomUUID()}`;
-  expect(await A.rpc('save_session', { p_id: null, p: { date: day(1), time: '07:00', type: 'erg', ...f, note } })).toBe(null);
+  expect(await A.rpc('save_session', { p_id: null, p: { date: day(1), time: '05:' + String(at++).padStart(2, '0'), type: 'erg', ...f, note } })).toBe(null);
   return (await ok(server.from('sessions').select().eq('note', note)))[0];
 }
 const signups = async id => ok(server.from('signups').select('member, bike, seq').eq('session_id', id).order('seq'));
@@ -65,6 +66,18 @@ test('saving a session checks every field again on the server', async () => {
   const r = await session({ type: 'run', limit: 9, blocks: [{ n: '1' }] });
   expect([r.row_limit, r.blocks]).toEqual([null, []]);                                 // runs have no limit and no pieces
   expect((await session({ time: '12:01' })).period).toBe('evening');
+});
+
+test('the same session can run more than once a day, but not twice at the same time', async () => {
+  const s = await session({ date: day(5), time: '06:00', tt: '2026-11-03#0' });
+  const add = (time, type = 'erg', id = null) => A.rpc('save_session', { p_id: id, p: { date: day(5), time, type, tt: '2026-11-03#0', note: `test ${run} same time` } });
+  expect(await add('06:00')).toBe('There is already an Erg session at 06:00 that day. Pick another start time.');
+  expect(await add('06:00', 'weights')).toBe(null);                                    // another type at the same time is fine
+  expect(await add('06:00', 'weights')).toBe('There is already a Weights session at 06:00 that day. Pick another start time.');
+  expect(await add('17:00')).toBe(null);                                               // the same session later that day
+  expect(await add('17:00', 'erg', s.id)).toMatch(/^There is already an Erg session at 17:00/);   // nor moved onto it
+  expect(await add('06:00', 'erg', s.id)).toBe(null);                                  // saving it unchanged is fine
+  expect((await ok(server.from('sessions').select('id').eq('day', day(5)).eq('tt', '2026-11-03#0'))).length).toBe(3);
 });
 
 test('editing keeps sign-ups and the timetable link; changing type clears what no longer applies', async () => {

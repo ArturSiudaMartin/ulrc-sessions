@@ -100,6 +100,11 @@ export function saveSession(sessions, v, id) {   // creates, or edits in place a
   if (v.type !== 'erg') s.signups.forEach(x => { delete x.bike; });
   return s;
 }
+// The same session can run more than once a day, but not twice at the same time: same date, start time and type.
+export function sameTime(sessions, v, id) {
+  return sessions.some(s => s.id !== id && s.date === v.date && s.time === v.time && s.type === v.type)
+    ? `There is already ${v.type === 'erg' ? 'an' : 'a'} ${TYPES[v.type]} session at ${v.time} that day. Pick another start time.` : null;
+}
 export function removeSession(sessions, id) { const i = sessions.findIndex(x => x.id === id); if (i >= 0) sessions.splice(i, 1); }
 
 /* Weights plans: a name and one flat list of exercises, each with sets and reps. */

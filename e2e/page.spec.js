@@ -141,7 +141,14 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await page.fill('.b-notes', 'Edited before saving'); await page.fill('#f-time', '6:15'); await submit();
   await expect(list()).toContainText('3 x 18min, 5min Rest, Rate 22/24/26'); await expect(list()).toContainText('Edited before saving');
   await btn('Add session').click(); await on('2026-11-04');
-  await expect(tt).toContainText('Already added'); await expect(use()).toHaveCount(1); // the erg is taken, the run is still offered
+  await expect(tt).toContainText('Added at 06:15'); await expect(use()).toHaveCount(2);   // the erg can be added again, at another time
+  await use().first().click(); await page.fill('#f-time', '06:15'); await submit();
+  await expect(err).toHaveText('There is already an Erg session at 06:15 that day. Pick another start time.');
+  await page.fill('#f-time', '17:00'); await submit(); await expect(page.locator('form')).toHaveCount(0);
+  await expect(page.locator('section', { has: page.locator('h3', { hasText: '04/11/2026' }) }).locator('.sess', { hasText: '3 x 18min' })).toHaveCount(2);
+  await btn('Add session').click(); await on('2026-11-04'); await expect(tt).toContainText('Added at 06:15, 17:00');
+  await on('2026-11-04'); await page.fill('#f-time', '06:15'); await type('run'); await submit(); await expect(list()).toContainText('06:15');   // another type at the same time is fine
+  await btn('Add session').click(); await on('2026-11-04');
   await use().first().click(); await on('2026-11-05'); await expect(page.locator('#f-ttkey')).toHaveValue('');   // changing the date forgets the pick
   await btn('Cancel').click();
   // GYM picks a plan with the same name
@@ -152,12 +159,13 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await btn('Add session').click(); await on('2026-11-05'); await use().nth(1).click(); await expect(page.locator('#f-plan')).toHaveValue(''); await expect(page.locator('#f-note')).toHaveValue('GYM 2'); await btn('Cancel').click();
   // the edit form has no timetable box
   await editFirst(); await expect(tt).toHaveCount(0); await btn('Cancel').click();
-  // editing a timetable session keeps it "Already added"
-  await card('Edited before saving').getByRole('button', { name: 'Edit session' }).click(); await page.fill('#f-time', '6:20'); await submit();
-  await btn('Add session').click(); await on('2026-11-04'); await expect(tt).toContainText('Already added'); await btn('Cancel').click();
-  // deleting a timetable session offers it again
+  // editing a timetable session keeps it marked as added, at its new time; it can't be moved onto the same session's time
+  await card('Edited before saving').getByRole('button', { name: 'Edit session' }).click(); await page.fill('#f-time', '17:00'); await submit();
+  await expect(err).toContainText('already an Erg session at 17:00'); await page.fill('#f-time', '6:20'); await submit();
+  await btn('Add session').click(); await on('2026-11-04'); await expect(tt).toContainText('Added at 06:20, 17:00'); await btn('Cancel').click();
+  // deleting a timetable session takes it off the list
   await card('Edited before saving').getByRole('button', { name: 'Delete session' }).click(); await btn('Confirm delete').click();
-  await btn('Add session').click(); await on('2026-11-04'); await expect(use()).toHaveCount(2); await btn('Cancel').click();
+  await btn('Add session').click(); await on('2026-11-04'); await expect(tt).toContainText('Added at 17:00'); await expect(use()).toHaveCount(2); await btn('Cancel').click();
 
   // limit: shown with a Change button, no default limit setting; timetable box comes after the note
   await expect(page.locator('#deflimit')).toHaveCount(0); await expect(adm).not.toContainText('Default limit');

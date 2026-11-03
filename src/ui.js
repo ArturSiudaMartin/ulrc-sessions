@@ -1,6 +1,6 @@
 /* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
 import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN,
-  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems } from './logic.js';
+  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime } from './logic.js';
 import { fileRows, pdfPages } from './reader.js';
 import { readTimetable } from './timetable.js';
 
@@ -176,8 +176,9 @@ export function start(store) {
     if (!ttHas(tt, iso)) return `<p>The timetable has nothing for ${fmt(iso)}. Add your own session above.</p>`;
     const l = ttFor(tt, iso);
     if (!l.length) return `<p>${dayName(iso)} ${fmt(iso)} is Off in the timetable. You can still add your own session above.</p>`;
-    return `<p>From the timetable for ${dayName(iso)} ${fmt(iso)}. Pick one, then add the start time. Or fill in your own above.</p><ul>${l.map(e => `<li><div><b>${esc(e.label)}</b><span>${esc(ttSummary(e))}</span></div>${
-      data.sessions.some(s => s.tt === e.key) ? '<em>Already added</em>' : `<button class="sm" type="button" data-act="usett" data-id="${e.key}">Use this</button>`}</li>`).join('')}</ul>`;
+    const added = e => data.sessions.filter(s => s.tt === e.key).map(s => s.time).sort();   // it can be added again at another time
+    return `<p>From the timetable for ${dayName(iso)} ${fmt(iso)}. Pick one, then add the start time. Or fill in your own above.</p><ul>${l.map(e => `<li><div><b>${esc(e.label)}</b><span>${esc(ttSummary(e))}</span>${
+      added(e).length ? `<em>Added at ${added(e).join(', ')}</em>` : ''}</div><button class="sm" type="button" data-act="usett" data-id="${e.key}">Use this</button></li>`).join('')}</ul>`;
   };
   const planSelect = (iso, sel, keep) => { const r = recommendPlan(data.plans, iso);   // the day's plan is marked, and picked on a new session
     return `<option value="">No plan</option>${planOptions(data.plans, keep).map(p => opt(p.id, esc(p.name) + (p.deleted ? ' (deleted)' : '') + (r && r.id === p.id ? ' (recommended)' : ''), sel)).join('')}`; };
@@ -347,6 +348,7 @@ export function start(store) {
     const r = plan ? validatePlan({ name: $('f-pname').value, exercises: readEx(f) })
       : validate({ date: $('f-date').value, time: $('f-time').value, type: $('f-type').value, limit: $('f-limit').value, plan: $('f-plan').value, note: $('f-note').value, tt: $('f-ttkey') ? $('f-ttkey').value : '', blocks: readBlocks(f) });
     if (r.error) return fail(r.error);
+    const dup = !plan && sameTime(data.sessions, r.value, f.dataset.id || null); if (dup) return fail(dup);
     editing = null;
     send(plan ? store.savePlans([{ value: r.value, id: f.dataset.id || null }]) : store.saveSession(r.value, f.dataset.id || null));
   });

@@ -26,7 +26,7 @@ test('new members and admins see the same page and sessions as everyone else, an
   const t = info.project.name[0], note = `test ${run} ${t} new users`;
   await keeper();
   const A = await member(t + 'old', true);   // an admin who was already there
-  expect(await A.rpc('save_session', { p_id: null, p: { date: day(7), time: '07:00', type: 'erg', note } })).toBe(null);
+  expect(await A.rpc('save_session', { p_id: null, p: { date: day(7), time: t === 'a' ? '07:00' : '07:01', type: 'erg', note } })).toBe(null);   // each phone at its own time
   const upcoming = (await ok(server.from('sessions').select('note').gte('day', day(0)))).filter(s => !/^test /.test(s.note || '') || s.note === note);
 
   const page = async () => (await browser.newContext()).newPage();
