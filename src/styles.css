@@ -28,6 +28,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:16p
 #wod{display:flex;flex-direction:column;gap:12px}
 #wod .none{margin:0;color:var(--muted)}
 #wod .lbl{color:var(--muted)}
+#wod .wk>.lbl{color:var(--fg);font:700 18px/1.3 var(--display);letter-spacing:.06em}   /* each workout's name, such as GYM 1 */
 .wk{display:flex;flex-direction:column;gap:2px}
 .wnote{margin:0;font-size:17px;font-weight:500;overflow-wrap:anywhere}
 .tabs{display:flex;gap:8px}
