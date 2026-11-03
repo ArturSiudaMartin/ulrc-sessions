@@ -5,9 +5,18 @@ import { createClient } from '@supabase/supabase-js';
 const DOMAIN = '@users.ulrc.invalid';   // logins need an email, so each username gets a made-up one; real emails are kept apart
 const NO_CONNECTION = 'No connection. Check your connection and try again.';
 
+// "Remember me" keeps the login on the device. Without it the login lives in this tab only and ends when the browser closes.
+const TAB_ONLY = 'ulrc-tab-only';
+const authStorage = {
+  getItem: k => localStorage.getItem(k) ?? sessionStorage.getItem(k),
+  setItem: (k, v) => { const tab = sessionStorage.getItem(TAB_ONLY) === '1'; (tab ? sessionStorage : localStorage).setItem(k, v); (tab ? localStorage : sessionStorage).removeItem(k); },
+  removeItem: k => { localStorage.removeItem(k); sessionStorage.removeItem(k); }
+};
+const remember = on => on ? sessionStorage.removeItem(TAB_ONLY) : sessionStorage.setItem(TAB_ONLY, '1');
+
 export function supabaseStore(url, key) {
   let recovering = /type=recovery/.test(location.hash);   // opened from a password reset link
-  const sb = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const sb = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage } });
   const ready = new Promise(ok => sb.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') recovering = true; ok(); }));
   const rpc = async (f, a) => { const { data, error } = await sb.rpc(f, a); return error ? NO_CONNECTION : data; };
   const fn = async (name, body) => { const { data, error } = await sb.functions.invoke(name, { body }); return error ? NO_CONNECTION : data; };
@@ -57,14 +66,16 @@ export function supabaseStore(url, key) {
     deleteTimetable: month => rpc('delete_timetable', { p_month: month + '-01' }),
 
     // Accounts
-    async signUp({ name, username, password, email, adminRequest }) {
+    async signUp({ name, username, password, email, adminRequest, rememberMe = true }) {
       const u = username.trim().toLowerCase(), bad = await rpc('check_signup', { p_username: u, p_name: name });
       if (bad) return bad;
       if (password.length < 8) return 'The password needs at least 8 characters.';
+      remember(rememberMe);
       const { error } = await sb.auth.signUp({ email: u + DOMAIN, password, options: { data: { name: name.trim(), contact_email: email.trim(), admin_request: !!adminRequest } } });
       return !error ? null : /registered/i.test(error.message) ? 'That username is taken. Pick another one.' : error.status === 429 ? loginError(error) : NO_CONNECTION;
     },
-    async logIn(username, password) {
+    async logIn(username, password, rememberMe = true) {
+      remember(rememberMe);
       const { error } = await sb.auth.signInWithPassword({ email: username.trim().toLowerCase() + DOMAIN, password });
       return error ? loginError(error) : null;
     },

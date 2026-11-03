@@ -2,24 +2,11 @@
 // admin requests and roles, password resets and removing accounts. Everything made here is removed at the end.
 import { test, expect } from '@playwright/test';
 import { server, run, ok, keeper, member, track, tidy } from '../db/helpers.js';
+import { press, logIn } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(tidy);
 const btn = (page, t) => page.getByRole('button', { name: t, exact: true });
-// The project refuses a quick burst of about 30 logins (it protects against password guessing), so the tests wait and press again.
-async function press(page, name) {
-  for (let i = 0; i < 30; i++) {
-    await btn(page, name).click();
-    await page.waitForFunction(() => !document.querySelector('#auth [type=submit]:disabled'));   // the server has answered
-    const err = page.locator('#a-err');
-    if (!(await err.isVisible()) || !/Too many tries/.test(await err.textContent())) return;
-    await page.waitForTimeout(1000);
-  }
-}
-async function logIn(page, username, password) {
-  await page.goto('/');
-  await page.fill('#a-user', username); await page.fill('#a-pass', password); await press(page, 'Log in');
-}
 const idOf = async username => { const [p] = await ok(server.from('profiles').select('id').eq('username', username)); track(p.id); return p.id; };
 
 test('sign up, stay logged in, log out, log in again', async ({ page }, info) => {

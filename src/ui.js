@@ -19,10 +19,11 @@ export function start(store) {
     Your name then comes off upcoming sessions but stays on past ones.`;
   const field = (id, label, extra = '') => `<label class="f">${label}<input id="${id}" ${extra}></label>`;
   const authErr = '<p class="err" id="a-err" role="alert" hidden></p>';
+  const rememberBox = '<label class="chk"><input type="checkbox" id="a-remember" checked><span>Remember me on this device</span></label>';
   const authHtml = () => ({
     login: `<form class="form" data-kind="login" novalidate><p class="label">Log in</p>
       ${field('a-user', 'Username', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}
-      ${field('a-pass', 'Password', 'type="password" autocomplete="current-password"')}${authErr}
+      ${field('a-pass', 'Password', 'type="password" autocomplete="current-password"')}${rememberBox}${authErr}
       <div class="acts"><button class="pri" type="submit">Log in</button></div>
       <div class="acts"><button type="button" data-view="signup">Create an account</button><button type="button" data-view="forgot">Forgot password</button></div></form>`,
     signup: `<form class="form" data-kind="signup" novalidate><p class="label">Create an account</p>
@@ -30,7 +31,7 @@ export function start(store) {
       ${field('a-user', 'Username, to log in', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"')}
       ${field('a-pass', 'Password, at least 8 characters', 'type="password" autocomplete="new-password"')}
       ${field('a-email', 'Email (optional), only for resetting your password', 'type="email" autocomplete="email" maxlength="254"')}
-      <label class="chk"><input type="checkbox" id="a-admin"><span>I'd like to be an admin (only Captains should be admins)</span></label>
+      <label class="chk"><input type="checkbox" id="a-admin"><span>I'd like to be an admin (only Captains should be admins)</span></label>${rememberBox}
       <p class="mine">${PRIVACY}</p>${authErr}
       <div class="acts"><button class="pri" type="submit">Create account</button><button type="button" data-view="login">I already have an account</button></div></form>`,
     forgot: `<form class="form" data-kind="forgot" novalidate><p class="label">Forgot password</p>
@@ -251,8 +252,8 @@ export function start(store) {
     try { return await work(); } finally { b.disabled = false; }
   }
   const accountForms = {
-    login: () => store.logIn($('a-user').value, $('a-pass').value),
-    signup: () => store.signUp({ name: $('a-name').value, username: $('a-user').value, password: $('a-pass').value, email: $('a-email').value, adminRequest: $('a-admin').checked }),
+    login: () => store.logIn($('a-user').value, $('a-pass').value, $('a-remember').checked),
+    signup: () => store.signUp({ name: $('a-name').value, username: $('a-user').value, password: $('a-pass').value, email: $('a-email').value, adminRequest: $('a-admin').checked, rememberMe: $('a-remember').checked }),
     newpass: () => $('a-pass').value !== $('a-pass2').value ? 'The two passwords are different.' : store.changePassword($('a-pass').value)
   };
 

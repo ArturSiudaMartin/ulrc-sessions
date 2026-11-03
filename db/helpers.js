@@ -16,7 +16,10 @@ export async function again(f) {
   for (let i = 0; ; i++) { const r = await f(); if (r.error?.status !== 429 || i === 30) return r; await new Promise(ok => setTimeout(ok, 1000)); }
 }
 
-export async function keeper() { await ok(server.from('profiles').upsert({ id: KEEPER, name: 'Test keeper', username: 'testkeeper', role: 'admin' })); }
+export async function keeper() {   // two test files can add it at the same moment; the second one then finds it there
+  const add = () => server.from('profiles').upsert({ id: KEEPER, name: 'Test keeper', username: 'testkeeper', role: 'admin' });
+  const { error } = await add(); if (error) await ok(add());
+}
 export async function member(tag, admin = false, extra = {}) {
   const username = `t${run}${tag}`, password = crypto.randomUUID();
   const { user } = await ok(server.auth.admin.createUser({ email: addr(username), password, email_confirm: true, user_metadata: { name: `Test ${run} ${tag}`, ...extra } }));

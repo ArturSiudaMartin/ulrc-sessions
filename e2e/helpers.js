@@ -10,6 +10,20 @@ export async function open(page, path = '/?mock') {
   await expect(page.locator('#who')).toHaveText('Artur (admin)');
   return errs;
 }
+// The real app: the project refuses a quick burst of about 30 logins (it protects against password guessing), so the tests wait and press again.
+export async function press(page, name) {
+  for (let i = 0; i < 30; i++) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('#auth [type=submit]:disabled'));   // the server has answered
+    const err = page.locator('#a-err');
+    if (!(await err.isVisible()) || !/Too many tries/.test(await err.textContent())) return;
+    await page.waitForTimeout(1000);
+  }
+}
+export async function logIn(page, username, password, remember = true) {
+  await page.goto('/');
+  await page.fill('#a-user', username); await page.fill('#a-pass', password); await page.setChecked('#a-remember', remember); await press(page, 'Log in');
+}
 export const helpers = page => ({
   btn: t => page.getByRole('button', { name: t, exact: true }),
   list: () => page.locator('#list'),
