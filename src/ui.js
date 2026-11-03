@@ -389,6 +389,14 @@ export function start(store) {
       else { const s = $('f-plan'), cur = s.value; s.innerHTML = planSelect(iso, cur, cur); }   // editing: only the mark moves
     }
   });
+  /* Live updates: other people's changes redraw the page, but never while someone is typing, choosing a password,
+     or has a form, a confirm button or Settings open. Those wait, and show as soon as the person is done. */
+  let stale = false;
+  const occupied = () => !data || data.me.mustChange || menuOpen || !!editing || !!confirmDel || !!uedit
+    || (app.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
+  async function live() { if (occupied()) { stale = true; return; } stale = false; await refresh(); }
+  setInterval(() => { if (stale && !occupied()) live(); }, 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) live(); });   // back from another app or a locked phone
   label(); refresh();
-  return { refresh };
+  return { refresh, live, occupied };
 }

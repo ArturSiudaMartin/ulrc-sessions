@@ -67,6 +67,21 @@ export function supabaseStore(url, key) {
     saveTimetable: (month, source, days) => rpc('save_timetable', { p_month: month + '-01', p_source: source, p_days: days }),
     deleteTimetable: month => rpc('delete_timetable', { p_month: month + '-01' }),
 
+    subscribe(onChange) {   // live updates: calls onChange soon after anyone changes sessions, sign-ups, plans or timetables
+      let ch = null, wait;
+      const ping = () => { clearTimeout(wait); wait = setTimeout(onChange, 300); };   // a burst of changes is one update
+      const open = () => {
+        if (ch) sb.removeChannel(ch);
+        ch = sb.channel('club');
+        for (const table of ['sessions', 'signups', 'plans', 'timetables']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, ping);
+        ch.subscribe();
+      };
+      sb.auth.onAuthStateChange((event, session) => {   // only signed-in members may read the tables, so listen while signed in
+        if (!session) { if (ch) sb.removeChannel(ch); ch = null; }
+        else if (event !== 'TOKEN_REFRESHED' || !ch) setTimeout(open);
+      });
+    },
+
     // Accounts
     async signUp({ first, last, password, email, adminRequest, rememberMe = true }) {
       const bad = await rpc('check_signup', { p_first: first, p_last: last });
