@@ -17,6 +17,7 @@ test('sign up with first name and surname, stay logged in, log out, log in again
   await expect(page.locator('#a-user')).toHaveCount(0);                                 // no usernames
   await btn(page, 'Create an account').click();
   await expect(page.locator('#auth')).toContainText('nobody else can see it, not even admins');   // the privacy note
+  await expect(page.locator('#no-email')).toContainText('Without an email, nobody can reset your password if you forget it');   // the warning next to the email box
   await page.fill('#a-pass', 'a-good-password'); await press(page, 'Create account'); await expect(page.locator('#a-err')).toHaveText('Enter your first name, up to 30 characters.');
   await page.fill('#a-first', me.first); await press(page, 'Create account'); await expect(page.locator('#a-err')).toHaveText('Enter your surname, up to 29 characters.');
   await page.fill('#a-last', me.last); await page.fill('#a-pass', 'short');
@@ -55,10 +56,13 @@ test('the menu: change name, email and password', async ({ page }, info) => {
   const renamed = { first: 'Test', last: `${run} ${info.project.name[0]} Renamed` };
   await page.fill('#m-first', renamed.first); await page.fill('#m-last', renamed.last); await btn(page, 'Save name').click();
   await expect(page.locator('#m-msg')).toHaveText('Name saved.'); await expect(page.locator('#who')).toHaveText(`Test ${run} ${info.project.name[0]} Renamed`);
+  await expect(page.locator('#no-email')).toBeVisible();                                // no email yet: the warning shows
   await page.fill('#m-email', 'nope'); await btn(page, 'Save email').click(); await expect(page.locator('#m-msg')).toHaveText('That doesn\'t look like an email address.');
   await page.fill('#m-email', 'menu@example.com'); await btn(page, 'Save email').click(); await expect(page.locator('#m-msg')).toHaveText('Email saved.');
+  await expect(page.locator('#no-email')).toHaveCount(0);                                // gone once there's an email
   await page.reload(); await btn(page, 'Settings').click(); await expect(page.locator('#m-email')).toHaveValue('menu@example.com');
   await page.fill('#m-email', ''); await btn(page, 'Save email').click(); await expect(page.locator('#m-msg')).toHaveText('Email removed.');
+  await expect(page.locator('#no-email')).toBeVisible();                                // and back when it's removed
   await page.fill('#m-pass', 'a-new-password'); await btn(page, 'Save password').click(); await expect(page.locator('#m-msg')).toHaveText('Password saved.');
   await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible(); await logIn(page, renamed, 'a-new-password'); await expect(page.locator('#who')).toContainText('Renamed');   // logs in with the new name
 });

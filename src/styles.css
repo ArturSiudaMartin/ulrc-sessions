@@ -35,6 +35,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:16p
 .tabs button[aria-pressed="true"],.pri,.btns button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-green)}
 #list{display:flex;flex-direction:column;gap:24px}
 .mine{margin:0;color:var(--muted)}
+.warn{margin:0;font-size:14px;padding:8px 12px;border-left:3px solid var(--accent-text);background:var(--surface)}   /* something people should know before they go on */
 section h3{font:500 20px/1.2 var(--display);letter-spacing:.04em;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--fg)}
 ul{list-style:none;margin:0;padding:0}
 .sess{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}

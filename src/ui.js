@@ -21,6 +21,7 @@ export function start(store) {
   const authErr = '<p class="err" id="a-err" role="alert" hidden></p>';
   const nameFields = (f = '', l = '', id = 'a') => `<div class="two">${field(id + '-first', 'First name', `value="${esc(f)}" maxlength="30" autocomplete="given-name"`)}
     ${field(id + '-last', 'Surname', `value="${esc(l)}" maxlength="29" autocomplete="family-name"`)}</div>`;
+  const NO_EMAIL = '<p class="warn" id="no-email">Without an email, nobody can reset your password if you forget it, not even an admin. You would have to ask an admin to remove your account, then sign up again.</p>';
   const rememberBox = '<label class="chk"><input type="checkbox" id="a-remember" checked><span>Remember me on this device</span></label>';
   const authHtml = () => ({
     login: `<form class="form" data-kind="login" novalidate><p class="label">Log in</p>
@@ -32,7 +33,7 @@ export function start(store) {
       <p class="mine">You log in with your first name and surname. Session lists show your first name, and your surname too if someone else in the club has the same first name.</p>
       ${nameFields()}
       ${field('a-pass', 'Password, at least 8 characters', 'type="password" autocomplete="new-password"')}
-      ${field('a-email', 'Email (optional), only for resetting your password', 'type="email" autocomplete="email" maxlength="254"')}
+      ${field('a-email', 'Email (optional), only for resetting your password', 'type="email" autocomplete="email" maxlength="254"')}${NO_EMAIL}
       <label class="chk"><input type="checkbox" id="a-admin"><span>I'd like to be an admin (only Captains should be admins)</span></label>${rememberBox}
       <p class="mine">${PRIVACY}</p>${authErr}
       <div class="acts"><button class="pri" type="submit">Create account</button><button type="button" data-view="login">I already have an account</button></div></form>`,
@@ -57,7 +58,7 @@ export function start(store) {
       <div class="acts"><button class="sm" type="submit">Save name</button></div></form>
     <form class="form" data-kind="pass" novalidate>${field('m-pass', 'New password, at least 8 characters', 'type="password" autocomplete="new-password"')}
       <div class="acts"><button class="sm" type="submit">Save password</button></div></form>
-    <form class="form" data-kind="email" novalidate>${field('m-email', 'Email (optional), only for resetting your password', `type="email" value="${esc(data.me.email)}" maxlength="254" autocomplete="email"`)}
+    <form class="form" data-kind="email" novalidate>${field('m-email', 'Email (optional), only for resetting your password', `type="email" value="${esc(data.me.email)}" maxlength="254" autocomplete="email"`)}${data.me.email ? '' : NO_EMAIL}
       <div class="acts"><button class="sm" type="submit">Save email</button></div></form>
     <p class="ok" id="m-msg" role="status" hidden></p>`;
 
