@@ -11,7 +11,7 @@
   --bg:#080b09; --surface:#111713; --fg:#f1f5f2; --muted:#9aa89f; --line:#233028; --accent-text:#8fc7a6; color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--body);
   padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-#app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+#app,#main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:24px}#main{width:100%}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 16px;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -22,7 +22,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:16p
 .me p{margin:0;font-size:14px;color:var(--muted)}
 .me b{color:var(--fg);font-weight:600}
 .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.btns button,.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btns button,.sm{min-height:44px;padding:0 12px;font-size:14px}
 .label{font:500 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text);margin:0}
 .wod,.panel{background:var(--surface);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
 #wod{display:flex;flex-direction:column;gap:12px}
@@ -93,3 +93,16 @@ ul{list-style:none;margin:0;padding:0}
 .ex i{display:block;font-style:normal;font-size:13px;color:var(--muted)}
 .what .err,.err{color:var(--fg);font-weight:600;font-size:14px;margin:0}
 .empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0}
+.chk{display:flex;gap:12px;align-items:flex-start;min-height:44px;font-size:15px;cursor:pointer}
+.chk input{min-height:0;width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--green)}
+#auth .form,#menu .form{margin-top:0}
+.ok{margin:0;font-size:14px;color:var(--accent-text);font-weight:600}
+.ul li{align-items:flex-start;flex-wrap:wrap}
+.ul li>div{display:flex;flex-direction:column;min-width:0}
+.ul li>div span{font-size:14px}
+.tte{align-items:stretch}
+.t-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.t-sum>div{display:flex;flex-direction:column;min-width:0}
+.t-sum span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.t-sum .acts{margin:0}
+.t-fields{display:flex;flex-direction:column;gap:8px}

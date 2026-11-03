@@ -2,6 +2,9 @@
 project_id = "ulrc"
 
 [auth]
+# Where password reset links may send people back to: the app's own address.
+site_url = "env(SITE_URL)"
+additional_redirect_urls = ["env(EXTRA_REDIRECT_URL)", "env(EXTRA_REDIRECT_URL_2)"]
 enable_signup = true
 minimum_password_length = 8
 
@@ -13,3 +16,10 @@ enable_confirmations = false
 [auth.rate_limit]
 # Sign-ins and sign-ups per 5 minutes per IP address. The test project raises this so the tests can sign in many times.
 sign_in_sign_ups = "env(AUTH_SIGN_IN_LIMIT)"
+
+# Both functions check who is asking themselves.
+[functions.admin]
+verify_jwt = false
+
+[functions.forgot-password]
+verify_jwt = false

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+process.loadEnvFile('.env');   // the account tests use the Supabase test project, like the app's dev server
+
 // Every page check runs on an Android-sized phone (Chromium) and an iPhone-sized phone (WebKit, Safari's engine).
 export default defineConfig({
   testDir: 'e2e',

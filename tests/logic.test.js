@@ -2,7 +2,7 @@
 import { test, assert, vi, beforeAll } from 'vitest';
 import { stats, group, today, clash, join, leave, toggleBike, parseDate, parseTime, periodOf, cleanBlocks, blockLine, validate, todaysWork, wodItems,
   cleanExercises, setsReps, validatePlan, savePlan, deletePlan, planOptions, ttFor, ttHas, ttFill, ttSummary, recommendPlan,
-  parseLine, parseRows, parsePlans, pdfLines, saveSession, removeSession, dayOf, splitSR, addDays, dayName, fmt } from '../src/logic.js';
+  parseLine, parseRows, parsePlans, pdfLines, saveSession, removeSession, sameTime, dayOf, splitSR, addDays, dayName, fmt } from '../src/logic.js';
 import { MEMBERS, TIMETABLE_NOV_26 as TIMETABLE, SAMPLE_SESSIONS, SAMPLE_PLANS } from '../src/fixtures.js';
 
 const eq = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b));
@@ -237,4 +237,15 @@ test('4 bike places per erg session, separate from the rowing limit', () => {
   eq(stats(B[0]).text, '1 of 2, plus 4 of 4 on bike'); eq(toggleBike(B, 'b', 'k1'), null); eq(stats(B[0]).text, '2 of 2, plus 3 of 4 on bike');
   eq(stats({ type: 'weights', limit: 20, signups: [] }).bikeFull, false); eq(stats({ type: 'run', signups: [] }).bikeFull, false);
   eq(join(B, 'gone', 'k5', false), 'That session no longer exists.');
+});
+
+test('the same session can run more than once a day, but not twice at the same time', () => {
+  const l = [{ id: 'a', date: '2026-11-04', time: '06:15', type: 'erg', signups: [] }], v = t => ({ date: '2026-11-04', time: '06:15', type: 'erg', ...t });
+  assert.equal(sameTime(l, v()), 'There is already an Erg session at 06:15 that day. Pick another start time.');
+  assert.equal(sameTime(l, v({ time: '17:00' })), null);
+  assert.equal(sameTime(l, v({ date: '2026-11-05' })), null);
+  assert.equal(sameTime(l, v({ type: 'weights' })), null);
+  assert.equal(sameTime(l, v(), 'a'), null);                                         // editing a session doesn't clash with itself
+  l.push({ id: 'b', date: '2026-11-04', time: '06:15', type: 'run', signups: [] });
+  assert.equal(sameTime(l, v({ type: 'run' }), 'x'), 'There is already a Run session at 06:15 that day. Pick another start time.');
 });
