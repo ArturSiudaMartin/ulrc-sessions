@@ -10,8 +10,9 @@ for (const colorScheme of ['light', 'dark']) test.describe(colorScheme, () => {
     const { btn, swap, settings, home } = helpers(page);
     const noSideScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const shot = name => page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true });
-    // the page follows the device setting, and the button offers the other mode
-    await expect(page.locator('#theme')).toHaveText(colorScheme === 'dark' ? 'Light mode' : 'Dark mode');
+    // the page follows the device setting, and the icon button offers the other mode (a sun for light, a moon for dark), on the other side from the page buttons
+    await expect(page.locator('#theme')).toHaveAccessibleName(colorScheme === 'dark' ? 'Light mode' : 'Dark mode'); await expect(page.locator('#theme svg')).toHaveCount(1);
+    expect((await page.locator('#theme').boundingBox()).x).toBeLessThan((await page.locator('#homebtn').boundingBox()).x);
     await swap(); await noSideScroll(); await shot('member');
     await swap(); await noSideScroll(); await shot('admin');
     await settings(); await noSideScroll(); await shot('settings');

@@ -16,8 +16,12 @@ export async function google(id, method, path, body) {
     const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt + '.' + sig }) });
     token = (await r.json()).access_token;
   }
-  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}${path}`, { method, headers: { Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok) throw new Error(JSON.stringify(j.error)); return j;
+  for (let i = 0; ; i++) {   // Google allows the robot about 60 reads a minute, shared with the server functions: when it's busy (429), wait and try again
+    const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}${path}`, { method, headers: { Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
+    const j = await r.json();
+    if (r.status === 429 && i < 5) { await new Promise(ok => setTimeout(ok, 2000 * 2 ** i)); continue; }
+    if (!r.ok) throw new Error(JSON.stringify(j.error)); return j;
+  }
 }
 // A cell's value and colour: 'G7' on a tab
 export async function cell(id, tab, a1) {

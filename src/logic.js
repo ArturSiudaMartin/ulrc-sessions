@@ -51,6 +51,13 @@ export function join(sessions, id, m, bike) {
   s.signups.push(bike ? { member: m, bike: true } : { member: m });
   return null;
 }
+// An admin adding someone: the same rules as joining, said with their name
+export function addSomeone(sessions, id, m, bike, name) {
+  const s = find(sessions, id);
+  if (s && s.signups.some(x => x.member === m)) return `${name} is already signed up.`;
+  if (s && clash(sessions, s, m)) return `${name} is already in a ${s.period} session that day.`;
+  return join(sessions, id, m, bike);
+}
 export function leave(sessions, id, m) { const s = find(sessions, id); if (s) s.signups = s.signups.filter(x => x.member !== m); return null; }
 export function toggleBike(sessions, id, m) {   // keeps the person's place in the join order
   const s = find(sessions, id), x = s && s.signups.find(y => y.member === m);
@@ -247,7 +254,7 @@ export function trackError(s, member, kind, metres, seconds) {
   if (!s.signups.some(x => x.member === member)) return 'You are not signed up to that session.';
   if (!started(s)) return 'You can add to the tracker once the session has started.';
   if (!KINDS[s.type].includes(kind)) return s.type === 'erg' ? 'Choose Erg or Bike.' : 'Choose Run, Erg or Bike.';
-  if (!Number.isInteger(metres) || metres < 1 || metres > 100000) return 'Enter the distance in metres, up to 100000.';
+  if (!Number.isInteger(metres) || metres < 1 || metres > 100000) return 'Enter a distance up to 100 km.';
   if (seconds != null && !(seconds >= 1 && seconds <= 86400)) return 'Enter a time under 24 hours.';
   return null;
 }

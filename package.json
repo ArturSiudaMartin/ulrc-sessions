@@ -7,7 +7,9 @@
     "build": "vite build",
     "test": "vitest run tests/",
     "test:db": "vitest run db/",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "deploy:testing": "vite build && wrangler deploy --env testing",
+    "deploy:live": "vite build --mode live && wrangler deploy"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

@@ -88,7 +88,7 @@ test('removing an account: off upcoming sessions, kept on past ones, login delet
   expect(await ok(client().rpc('check_signup', { p_first: p.first, p_last: p.last }))).toBe(null);   // the name is free again
   expect(await ok(client().rpc('login_name', { p_first: p.first, p_last: p.last }))).toBe(null);
   expect(await admin(A, { action: 'remove', user: p.id })).toBe('That account no longer exists.');
-});
+}, 120000);   // about 15 calls to the free server, some through a server function: a slow moment can pass a minute
 
 test('the last admin cannot be removed', async () => {
   const others = (await ok(server.from('profiles').select('id').eq('role', 'admin').is('removed_at', null))).map(p => p.id).filter(id => id !== A.id);

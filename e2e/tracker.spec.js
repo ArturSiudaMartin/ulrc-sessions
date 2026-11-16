@@ -23,20 +23,20 @@ test('add to tracker puts the km in the sheet, and changes and removal follow', 
   await page.getByRole('button', { name: 'History', exact: true }).click();
   const card = page.locator('.sess', { hasText: `test ${run} ${t} tracker` });
 
-  await card.getByRole('button', { name: 'Add to tracker' }).click();
+  await card.getByRole('button', { name: 'Add to mileage tracker' }).click();
   await expect(page.locator('#k-time')).toHaveCount(0);                                 // a tab in the men's sheet: no time
-  await page.fill('#k-m', '6001'); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.locator('.trk')).toContainText('In the tracker: 6.1 km erg (6001 m)', SLOW);
+  await page.fill('#k-m', '6.001'); await page.getByRole('button', { name: 'Save', exact: true }).click();   // km
+  await expect(card.locator('.trk p').first()).toHaveText('In the tracker: 6.1 km erg', SLOW);
   expect(await card.locator('.trk').innerText()).not.toContain('Not in the spreadsheet');
   expect(await cell(MEN, tab, 'H7')).toEqual({ value: 6.1, colour: WHITE });          // Tuesday AM says "Weights", so the PM
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.selectOption('#k-kind', 'bike'); await page.fill('#k-m', '10000'); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.locator('.trk')).toContainText('In the tracker: 5 km bike (10000 m, counted as half)', SLOW);
+  await page.selectOption('#k-kind', 'bike'); await page.fill('#k-m', '10'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.locator('.trk p').first()).toHaveText('In the tracker: 5 km bike', SLOW);
   expect(await cell(MEN, tab, 'H7')).toEqual({ value: 5, colour: GREEN });
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByRole('button', { name: 'Remove from tracker' }).click();
-  await expect(card.getByRole('button', { name: 'Add to tracker' })).toBeVisible(SLOW);
+  await expect(card.getByRole('button', { name: 'Add to mileage tracker' })).toBeVisible(SLOW);
   expect(await cell(MEN, tab, 'H7')).toEqual({ value: '', colour: WHITE });
   expect(await ok(server.from('tracker_entries').select('id').eq('member', A.id))).toEqual([]);
 

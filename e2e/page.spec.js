@@ -16,23 +16,24 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(list()).toContainText('No sessions yet.');
   await expect(list()).not.toContainText('Use Admin view');
   await expect(adm).toBeVisible(); await expect(page.locator('#adminbtn')).toHaveCount(0);   // admins always see the admin controls
-  await expect(page.locator('#menubtn')).toHaveText('Settings');
-  await settings(); await expect(page.locator('#menubtn')).toHaveText('Menu'); await expect(page.locator('#main')).toBeHidden();   // Settings is its own page
+  await settings(); await expect(page.locator('#main')).toBeHidden();                 // Settings is its own page
   await home(); await expect(page.locator('#menu')).toBeHidden();
-  // three pages, and the header has a button for each of the other two: Menu goes back to the sessions
-  const nav = () => page.locator('.btns button:visible:not(#theme)'), tr = page.locator('#tracker');
-  await expect(nav()).toHaveText(['Settings', 'Tracker']);
-  await btn('Tracker').click(); await expect(nav()).toHaveText(['Settings', 'Menu']);
+  // three pages, always a button for each: the one you're on is green and can't be tapped
+  const nav = () => page.locator('.btns button:visible'), tr = page.locator('#tracker');
+  const onPage = async name => { await expect(page.locator('.btns [aria-current=page]')).toHaveText(name); await expect(btn(name)).toBeDisabled();
+    await expect(btn(name)).toHaveCSS('background-color', 'rgb(20, 83, 45)'); await expect(page.locator('.btns button:visible:enabled')).toHaveCount((await nav().count()) - 1); };
+  await expect(nav()).toHaveText(['Menu', 'Tracker', 'Settings']); await onPage('Menu');
+  await btn('Tracker').click(); await expect(nav()).toHaveText(['Menu', 'Tracker', 'Settings']); await onPage('Tracker');
   await expect(tr).toBeVisible(); await expect(page.locator('#main')).toBeHidden(); await expect(page.locator('#menu')).toBeHidden();
   await expect(tr.locator('[data-ttab]')).toHaveText(['Erg rankings', 'Mileage tracker']);   // two tabs across the top
   await expect(btn('Erg rankings')).toHaveAttribute('aria-pressed', 'true'); await expect(tr).toContainText('Week 10: 3x18mins');
   await btn('Mileage tracker').click(); await expect(btn('Mileage tracker')).toHaveAttribute('aria-pressed', 'true'); await expect(tr).toContainText('Weekly mileage');
-  await btn('Settings').click(); await expect(nav()).toHaveText(['Menu', 'Tracker']); await expect(tr).toBeHidden();
-  await btn('Menu').click(); await expect(nav()).toHaveText(['Settings', 'Tracker']); await expect(page.locator('#main')).toBeVisible();
+  await btn('Settings').click(); await onPage('Settings'); await expect(tr).toBeHidden();
+  await btn('Menu').click(); await onPage('Menu'); await expect(page.locator('#main')).toBeVisible();
   await btn('Tracker').click(); await btn('Menu').click(); await expect(page.locator('#main')).toBeVisible();
-  await swap(); await expect(nav()).toHaveText(['Settings']); await swap();          // only for admins in the men's squad, for now
+  await swap(); await expect(nav()).toHaveText(['Menu', 'Settings']); await swap();          // only for admins in the men's squad, for now
   await page.evaluate(() => { window.ulrcDev.db.me = 'daniel'; return window.ulrcDev.refresh(); });   // an admin with no squad
-  await expect(nav()).toHaveText(['Settings']); await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });
+  await expect(nav()).toHaveText(['Menu', 'Settings']); await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });
   await expect(btn('Load example sessions')).toHaveCount(0); await expect(btn('Remove example sessions')).toHaveCount(0);
 
   // add a session through the form; the Add session button is gone while the form is open
@@ -283,11 +284,14 @@ test('the tracker box: men\'s squad admins add what they did on a started erg or
     window.ulrcDev.db.sessions.push(S('t1', '2026-11-02', '06:30', 'erg', ['artur', 'sean']), S('t2', '2026-10-31', '09:00', 'run', ['artur']),
       S('t3', '2026-11-02', '11:00', 'erg', ['artur']), S('t4', '2026-11-02', '07:00', 'weights', ['artur']), S('t5', '2026-11-01', '18:00', 'erg', ['sean']));
     return window.ulrcDev.refresh(); });
-  const card = t => page.locator('.sess', { has: page.locator(`[data-id="${t}"]`) }).first(), add = t => card(t).getByRole('button', { name: 'Add to tracker' });
+  const card = t => page.locator('.sess', { has: page.locator(`[data-id="${t}"]`) }).first(), add = t => card(t).getByRole('button', { name: 'Add to mileage tracker' });
   await expect(add('t1')).toBeVisible();                                                // started this morning
-  await expect(add('t3')).toHaveCount(0); await expect(card('t4').getByRole('button', { name: 'Add to tracker' })).toHaveCount(0);   // not started yet; weights
+  await expect(add('t3')).toHaveCount(0); await expect(card('t4').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);   // not started yet; weights
   await page.getByRole('button', { name: 'History', exact: true }).click();
-  await expect(add('t2')).toBeVisible(); await expect(card('t5').getByRole('button', { name: 'Add to tracker' })).toHaveCount(0);   // a past run; one he wasn't at
+  await expect(add('t2')).toBeVisible();
+  const b = await add('t2').boundingBox(), what = await card('t2').locator('.what').boundingBox();   // on the right of the session's box, with a green border
+  expect(b.x + b.width).toBeCloseTo(what.x + what.width, 0); expect(b.x).toBeGreaterThan(what.x + what.width / 3);
+  await expect(add('t2')).toHaveCSS('border-top-color', 'rgb(20, 83, 45)'); await expect(add('t2')).toHaveCSS('border-top-width', '2px'); await expect(card('t5').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);   // a past run; one he wasn't at
   await add('t2').click();
   await expect(page.locator('#k-kind option')).toHaveText(['Run', 'Erg', 'Bike']); await expect(page.locator('#k-kind')).toHaveValue('run');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(page.locator('#k-m')).toHaveCount(0);
@@ -296,22 +300,28 @@ test('the tracker box: men\'s squad admins add what they did on a started erg or
   await add('t1').click();
   await expect(page.locator('#k-kind option')).toHaveText(['Erg', 'Bike']);             // erg sessions: erg or bike
   await expect(page.locator('form.trk')).toContainText('the squad can see');
-  await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#k-err')).toHaveText('Enter the distance in metres, such as 6000.');
-  await page.fill('#k-m', '6000'); await page.fill('#k-time', '24:7'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#k-err')).toHaveText('Enter the distance in km, such as 10 or 2.5.');
+  await page.fill('#k-m', '6000m'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#k-err')).toHaveText('Enter the distance in km, such as 10 or 2.5.');   // km, not metres
+  await page.fill('#k-m', '6'); await page.fill('#k-time', '24:7'); await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#k-err')).toHaveText('Enter the time like 24:30, or 1:05:30 for over an hour.');
-  await page.fill('#k-m', '200000'); await page.fill('#k-time', '24:07'); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('#k-err')).toHaveText('Enter the distance in metres, up to 100000.'); await expect(page.locator('#k-m')).toHaveValue('200000');   // kept as typed
-  await page.fill('#k-m', '6,001'); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card('t1').locator('.trk')).toContainText('In the tracker: 6.1 km erg (6001 m, 24:07)');   // rounded up
+  await page.fill('#k-m', '200'); await page.fill('#k-time', '24:07'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#k-err')).toHaveText('Enter a distance up to 100 km.'); await expect(page.locator('#k-m')).toHaveValue('200');   // kept as typed
+  await page.fill('#k-m', '2,5'); await page.getByRole('button', { name: 'Save', exact: true }).click();   // a comma works as the point
+  await expect(card('t1').locator('.trk p').first()).toHaveText('In the tracker: 2.5 km erg');            // no brackets
+  expect((await page.evaluate(() => window.ulrcDev.db.entries.artur.t1)).metres).toBe(2500);
   await card('t1').getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.locator('#k-m')).toHaveValue('6001'); await expect(page.locator('#k-time')).toHaveValue('24:07');
-  await page.selectOption('#k-kind', 'bike'); await page.fill('#k-m', '12000'); await page.fill('#k-time', ''); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card('t1').locator('.trk')).toContainText('In the tracker: 6 km bike (12000 m, counted as half)');
+  await expect(page.locator('#k-m')).toHaveValue('2.5'); await expect(page.locator('#k-time')).toHaveValue('24:07');
+  await page.fill('#k-m', '6.01'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card('t1').locator('.trk p').first()).toHaveText('In the tracker: 6.1 km erg');            // rounded up to 0.1
+  await card('t1').getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.selectOption('#k-kind', 'bike'); await page.fill('#k-m', '12'); await page.fill('#k-time', ''); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card('t1').locator('.trk p').first()).toHaveText('In the tracker: 6 km bike');            // bike counts as half
   await card('t1').getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByRole('button', { name: 'Remove from tracker' }).click();
   await expect(add('t1')).toBeVisible();
 
   await swap();                                                                         // the member Sean: no tracker
-  await expect(card('t1').getByRole('button', { name: 'Add to tracker' })).toHaveCount(0);
+  await expect(card('t1').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);
   await swap(); await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'artur').resultsTo = 'Artur'; return window.ulrcDev.refresh(); });
   await add('t1').click(); await expect(page.locator('#k-time')).toHaveCount(0);        // time only for someone with their own sheet
   expect(errs).toEqual([]);
@@ -378,5 +388,30 @@ test('the Tracker tabs: erg sessions newest first that open into their ranking, 
   await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });   // a live update keeps what's picked
   await expect(tr.locator('#t-week option:checked')).toHaveText('Week 9, from 2/11 (November)');
   await btn('Refresh').click(); await expect(tr).toContainText('Squad average');
+  expect(errs).toEqual([]);
+});
+
+test('admins add someone to a session: pick the person (and on bike for erg), with the same rules as joining', async ({ page }) => {
+  const errs = await open(page);
+  const { swap } = helpers(page);
+  await page.evaluate(() => { const S = (id, time, type, who, limit = 20) => ({ id, date: '2026-11-03', time, type, period: time <= '12:00' ? 'morning' : 'evening',
+    ...(type === 'run' ? {} : { limit }), blocks: [], signups: who.map(member => ({ member })) });
+    window.ulrcDev.db.sessions.push(S('a1', '06:30', 'erg', ['liam'], 1), S('a2', '07:30', 'weights', ['glen']));
+    return window.ulrcDev.refresh(); });
+  const card = id => page.locator('.sess', { has: page.locator(`[data-id="${id}"]`) }).first(), add = id => card(id).getByRole('button', { name: 'Add someone' });
+  await add('a1').click(); await expect(add('a1')).toHaveCount(0);
+  const opts = await card('a1').locator('#as-m option').allTextContents();
+  expect(opts).toContain('Sean'); expect(opts).not.toContain('Liam');                 // already on it: not in the list
+  await card('a1').getByRole('button', { name: 'Add', exact: true }).click(); await expect(page.locator('#as-err')).toHaveText('Choose who to add.');
+  await page.selectOption('#as-m', { label: 'Sean' }); await card('a1').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#as-err')).toHaveText('Session full');                  // refused: the form stays, with why
+  await page.check('#as-bike'); await card('a1').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#as-m')).toHaveCount(0); await expect(card('a1').locator('.count')).toHaveText('1 of 1, plus 1 of 4 on bike');
+  await card('a1').getByText('Show attending').click(); await expect(card('a1').locator('.att')).toContainText('Sean');
+  await add('a2').click(); await expect(card('a2').locator('#as-bike')).toHaveCount(0);   // no bikes at weights
+  await page.selectOption('#as-m', { label: 'Sean' }); await card('a2').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#as-err')).toHaveText('Sean is already in a morning session that day.');
+  await card('a2').getByRole('button', { name: 'Cancel' }).click(); await expect(add('a2')).toBeVisible();
+  await swap(); await expect(page.getByRole('button', { name: 'Add someone' })).toHaveCount(0);   // members don't get it
   expect(errs).toEqual([]);
 });

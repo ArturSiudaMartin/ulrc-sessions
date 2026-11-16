@@ -8,7 +8,7 @@ import { readTimetable } from './timetable.js';
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
-  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null;   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
+  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null, aedit = null;   // aedit: the session whose Add someone form is open (admins)   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -179,7 +179,7 @@ export function start(store) {
   // Beside a started erg or run session you're signed up to: what you did, for the squad's mileage spreadsheet
   const ownSheet = () => /docs\.google\.com\/spreadsheets\/d\//.test(data.me.resultsTo);   // their own sheet takes the time too
   const trackForm = (s, e) => `<form class="form trk" data-kind="track" data-id="${s.id}" novalidate>
-    <div class="two"><label class="f">Distance (metres)<input id="k-m" inputmode="numeric" value="${e ? e.metres : ''}" autocomplete="off"></label>
+    <div class="two"><label class="f">Distance (km)<input id="k-m" inputmode="decimal" value="${e ? e.metres / 1000 : ''}" autocomplete="off"></label>
     <label class="f">On<select id="k-kind">${KINDS[s.type].map(k => opt(k, NAMES[k], e ? e.kind : s.type)).join('')}</select></label></div>
     ${ownSheet() ? `<label class="f">Time (optional, like 24:30)<input id="k-time" value="${e && e.seconds ? showTime(e.seconds) : ''}" autocomplete="off"></label>` : ''}
     <p class="mine">It goes into the squad's mileage spreadsheet, which the squad can see. Bike counts as half.</p>
@@ -190,8 +190,8 @@ export function start(store) {
     const e = data.entries && data.entries[s.id], retry = btn('tretry', s, 'Try again', 'class="sm"');
     if (tedit === s.id) return trackForm(s, e && !e.removed ? e : null);
     if (e && e.removed) return e.error ? `<div class="trk"><p class="err">Taken off the tracker, but still in the spreadsheet: ${esc(e.error)}</p><div class="acts">${retry}</div></div>` : '';
-    if (!e) return `<div class="acts">${btn('tedit', s, 'Add to tracker', 'class="sm"')}</div>`;
-    return `<div class="trk"><p>In the tracker: <b>${km(e.metres, e.kind)} km</b> ${NAMES[e.kind].toLowerCase()} (${e.metres} m${e.kind === 'bike' ? ', counted as half' : ''}${e.seconds ? ', ' + showTime(e.seconds) : ''})</p>
+    if (!e) return `<div class="acts addtrk">${btn('tedit', s, 'Add to mileage tracker', 'class="sm"')}</div>`;
+    return `<div class="trk"><p>In the tracker: <b>${km(e.metres, e.kind)} km</b> ${NAMES[e.kind].toLowerCase()}</p>
       ${e.error ? `<p class="err">Not in the spreadsheet yet: ${esc(e.error)}</p>` : ''}<div class="acts">${e.error ? retry : ''}${btn('tedit', s, 'Edit', 'class="sm"')}</div></div>`;
   };
   const nameOf = id => shortName(data.members, id);
@@ -274,7 +274,15 @@ export function start(store) {
   const names = s => !s.signups.length ? '<p class="names">No one signed up yet</p>'
     : `<details class="names att" data-id="${s.id}"${openAtt.has(s.id) ? ' open' : ''}><summary><span class="sh">Show attending</span><span class="hd">Hide attending</span></summary>${!adminOn ? `<p>${s.signups.map(who).join(', ')}</p>`
       : `<ul class="adm">${s.signups.map(x => `<li><span>${who(x)}</span><button class="sm" type="button" data-act="adminremove" data-id="${s.id}" data-m="${x.member}">Remove</button></li>`).join('')}</ul>`}</details>`;
-  const tools = s => `<div class="acts">${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
+  // Admins: add someone to a session (anyone with an account who isn't on it yet)
+  const addForm = s => { const on = new Set(s.signups.map(x => x.member));
+    const people = data.members.filter(m => !m.removed_at && !on.has(m.id)).sort((a, b) => a.name.localeCompare(b.name));
+    return `<form class="form addp" data-kind="addsomeone" data-id="${s.id}" novalidate>
+      <label class="f">Add someone<select id="as-m"><option value="">Choose a person</option>${people.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label>
+      ${s.type === 'erg' ? '<label class="chk"><input type="checkbox" id="as-bike"><span>On bike</span></label>' : ''}
+      <p class="err" id="as-err" role="alert" hidden></p>
+      <div class="acts"><button class="sm pri" type="submit">Add</button>${btn('acancel', s, 'Cancel', 'class="sm"')}</div></form>`; };
+  const tools = s => aedit === s.id ? addForm(s) : `<div class="acts">${btn('aopen', s, 'Add someone', 'class="sm"')}${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
   const card = (s, canAct) => { const st = stats(s); return `<li class="sess">
     <div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
     <div class="what"><div class="row"><h4>${TYPES[s.type]}</h4>${st.full ? '<span class="full">Session full</span>' : ''}${st.bikeFull ? '<span class="full">Bikes full</span>' : ''}</div>
@@ -289,11 +297,13 @@ export function start(store) {
   const render = () => {
     const out = !data, must = !out && data.me.mustChange;
     const up = tracks(); if (!up && page === 'tracker') page = 'main';
-    // Three pages: the sessions, Settings and Tracker. The header has a button for each page you are not on; Menu goes back to the sessions.
-    $('wholine').hidden = out; $('menubtn').hidden = out || must; $('trackbtn').hidden = !up; $('auth').hidden = !out && !must;
+    // Three pages: the sessions (Menu), Tracker and Settings, with a button for each in the header.
+    $('wholine').hidden = out; $('auth').hidden = !out && !must;
+    for (const [id, p] of [['homebtn', 'main'], ['trackbtn', 'tracker'], ['menubtn', 'settings']]) {   // always the three pages (Tracker only for those who have it); the one you're on is green and can't be tapped
+      const b = $(id); b.hidden = out || must || (p === 'tracker' && !up); b.disabled = page === p;
+      if (page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    }
     $('main').hidden = out || must || page !== 'main'; $('menu').hidden = out || must || page !== 'settings'; $('tracker').hidden = page !== 'tracker';
-    $('menubtn').textContent = page === 'settings' ? 'Menu' : 'Settings'; $('menubtn').setAttribute('aria-expanded', page === 'settings');
-    $('trackbtn').textContent = page === 'tracker' ? 'Menu' : 'Tracker';
     if (out || must) { $('auth').innerHTML = must ? newPassHtml() : authHtml(); return; }
     if (page === 'settings') $('menu').innerHTML = menuHtml();
     if (page === 'tracker') $('tracker').innerHTML = trackerHtml();
@@ -312,7 +322,7 @@ export function start(store) {
   const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
   let stale = false;   // something changed while the page couldn't be redrawn; it is, as soon as it can be
   let loads = 0;   // reloads can overlap; only the newest one draws, so a slow older answer never puts old data back
-  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, !!ttDraft]);   // what's open on the page
+  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, aedit, !!ttDraft]);   // what's open on the page
   async function refresh() {
     const n = ++loads, was = opened(); let d = data;
     try { d = await store.load(); } catch (e) { say(e.message); }
@@ -335,9 +345,12 @@ export function start(store) {
   };
 
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
+  const SUN = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  const label = () => { const t = isDark() ? 'Light mode' : 'Dark mode'; $('theme').innerHTML = isDark() ? SUN : MOON; $('theme').setAttribute('aria-label', t); $('theme').title = t; };   // the sun switches to light, the moon to dark
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  const go = to => { page = page === to ? 'main' : to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; views = {}; render(); scrollTo(0, 0); };
+  const go = to => { page = to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; aedit = null; views = {}; render(); scrollTo(0, 0); };
+  $('homebtn').onclick = () => go('main');
   $('menubtn').onclick = () => go('settings');
   $('trackbtn').onclick = () => go('tracker');
   const app = $('app');
@@ -361,6 +374,8 @@ export function start(store) {
     if (act === 'scancel') { sedit = null; return render(); }
     if (act === 'tedit') { tedit = id; render(); return $('k-m').focus(); }
     if (act === 'tcancel') { tedit = null; return render(); }
+    if (act === 'aopen') { aedit = id; render(); return $('as-m').focus(); }
+    if (act === 'acancel') { aedit = null; return render(); }
     if (act === 'trefresh') { views[ttab] = undefined; return render(); }
     if (act === 'tremove' || act === 'tretry') { b.disabled = true; tedit = null; return send(act === 'tremove' ? store.removeEntry(id) : store.retryEntry(id)); }
     if (act === 'ttcheck') { ttDraft = structuredClone(data.timetables.find(t => t.month === id)); confirmDel = null; return render(); }
@@ -414,9 +429,17 @@ export function start(store) {
       $('m-msg').className = err ? 'err' : 'ok'; show('m-msg', text);
       return;
     }
+    if (kind === 'addsomeone') {   // an admin adds someone; refused: the form stays, with why
+      const who = $('as-m').value; if (!who) return show('as-err', 'Choose who to add.');
+      const err = await busy(f, () => store.addSignup(f.dataset.id, who, $('as-bike') && $('as-bike').checked));
+      if (err) return show('as-err', err);
+      aedit = null; return refresh();
+    }
     if (kind === 'track') {   // saved, then put in the spreadsheet; if only the spreadsheet failed, the card says why and offers Try again
-      const id = f.dataset.id, mt = $('k-m').value.trim().replace(/[ ,]/g, ''), seconds = $('k-time') ? parseTime($('k-time').value) : null;
-      if (!/^\d+$/.test(mt)) return show('k-err', 'Enter the distance in metres, such as 6000.');
+      // the distance in km, like 10 or 2.5 (a comma works as the point too); kept in metres
+      const id = f.dataset.id, kmTyped = $('k-m').value.trim().replace(/\s/g, '').replace(',', '.'), seconds = $('k-time') ? parseTime($('k-time').value) : null;
+      if (!/^\d+(\.\d{1,3})?$/.test(kmTyped)) return show('k-err', 'Enter the distance in km, such as 10 or 2.5.');
+      const mt = String(Math.round(Number(kmTyped) * 1000));
       if (Number.isNaN(seconds)) return show('k-err', 'Enter the time like 24:30, or 1:05:30 for over an hour.');
       const err = await busy(f, () => store.saveEntry(id, $('k-kind').value, Number(mt), seconds));
       const kept = { metres: $('k-m').value, kind: $('k-kind').value, time: $('k-time') && $('k-time').value };
@@ -495,7 +518,7 @@ export function start(store) {
   });
   /* Live updates: other people's changes redraw the page, but never while someone is typing, choosing a password,
      or has a form, a confirm button or Settings open. Those wait, and show as soon as the person is done. */
-  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit
+  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit || !!aedit
     || (app.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
   async function live() { if (occupied()) { stale = true; return; } stale = false; await refresh(); }
   setInterval(() => { if (stale && !occupied()) live(); }, 2000);

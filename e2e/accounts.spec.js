@@ -49,7 +49,7 @@ test('sign up with first name and surname, stay logged in, log out, log in again
 test('the menu: change name, email and password', async ({ page }, info) => {
   const p = await member(info.project.name[0] + 'menu'), other = await member(info.project.name[0] + 'other');
   await logIn(page, p, p.password);
-  await btn(page, 'Settings').click(); await expect(page.locator('#menubtn')).toHaveAttribute('aria-expanded', 'true');
+  await btn(page, 'Settings').click(); await expect(page.locator('#menubtn')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#m-first')).toHaveValue(p.first); await expect(page.locator('#m-last')).toHaveValue(p.last);
   await page.fill('#m-first', 'test'); await page.fill('#m-last', other.last.toUpperCase()); await btn(page, 'Save name').click();
   await expect(page.locator('#m-msg')).toContainText('already has that name');

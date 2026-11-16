@@ -23,6 +23,8 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:16p
 .me b{color:var(--fg);font-weight:600}
 .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .btns button,.sm{min-height:44px;padding:0 12px;font-size:14px}
+.btns button[aria-current="page"]{background:var(--green);border-color:var(--green);color:var(--on-green);opacity:1;cursor:default}   /* the page you're on */
+.side{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.icon{width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .label{font:500 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text);margin:0}
 .wod,.panel{background:var(--surface);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
 #wod{display:flex;flex-direction:column;gap:12px}
@@ -124,3 +126,4 @@ ul{list-style:none;margin:0;padding:0}
 .uacts{display:grid;grid-template-columns:auto 8.5em 5.6em;gap:8px}.uacts button{width:100%;padding:0 8px}   /* Squad, Make admin/member, Remove: the same places on every row */
 .uacts.conf{display:flex}.uacts.conf button{width:auto;padding:0 12px}
 a.sheet{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0 16px;margin-bottom:12px;border:1px solid var(--line);border-radius:4px;color:var(--fg);text-decoration:none;font-weight:600}
+.addtrk{justify-content:flex-end}.addtrk button{border:2px solid var(--accent-text)}   /* Add to mileage tracker: on the right, in green */

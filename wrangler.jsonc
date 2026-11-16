@@ -1,6 +1,9 @@
-// Hosting on Cloudflare: the built app in dist/ served as static files, with no server code. Deploy with: npm run build, then npx wrangler deploy
+// Hosting on Cloudflare: the built app in dist/ served as static files, with no server code.
+// LIVE (what the squad uses): ulrc-test.ulrc.workers.dev, its address from before there was a testing site. npm run deploy:live
+// TESTING: ulrc-dev.ulrc.workers.dev, on the testing Supabase project. npm run deploy:testing
 {
   "name": "ulrc-test",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  "env": { "testing": { "name": "ulrc-dev", "assets": { "directory": "./dist" } } }
 }
