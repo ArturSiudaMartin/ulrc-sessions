@@ -51,6 +51,13 @@ export function join(sessions, id, m, bike) {
   s.signups.push(bike ? { member: m, bike: true } : { member: m });
   return null;
 }
+// An admin adding someone: the same rules as joining, said with their name
+export function addSomeone(sessions, id, m, bike, name) {
+  const s = find(sessions, id);
+  if (s && s.signups.some(x => x.member === m)) return `${name} is already signed up.`;
+  if (s && clash(sessions, s, m)) return `${name} is already in a ${s.period} session that day.`;
+  return join(sessions, id, m, bike);
+}
 export function leave(sessions, id, m) { const s = find(sessions, id); if (s) s.signups = s.signups.filter(x => x.member !== m); return null; }
 export function toggleBike(sessions, id, m) {   // keeps the person's place in the join order
   const s = find(sessions, id), x = s && s.signups.find(y => y.member === m);

@@ -218,3 +218,21 @@ test('the last admin can never be demoted, even by two admins at once', async ()
     await ok(server.from('profiles').update({ role: 'admin' }).in('id', [...others, A.id, B.id]));
   }
 });
+
+test('admins add someone to a session, with the same rules as joining; members can\'t', async () => {
+  const s = await session({ limit: 1, date: day(930) }), name = x => `Test ${run} ${x}`;
+  expect(await M.rpc('admin_add_signup', { p_session: s.id, p_member: N.id })).toBe('Only admins can do that.');
+  expect(await A.rpc('admin_add_signup', { p_session: s.id, p_member: M.id })).toBe(null);
+  expect(await A.rpc('admin_add_signup', { p_session: s.id, p_member: M.id })).toBe(`${name('m')} is already signed up.`);
+  expect(await A.rpc('admin_add_signup', { p_session: s.id, p_member: N.id })).toBe('Session full');
+  expect(await A.rpc('admin_add_signup', { p_session: s.id, p_member: N.id, p_bike: true })).toBe(null);   // on bike stays open when full
+  expect((await signups(s.id)).map(x => [x.member, x.bike])).toEqual([[M.id, false], [N.id, true]]);
+  const other = await session({ date: day(930), time: '06:45', type: 'weights' });
+  expect(await A.rpc('admin_add_signup', { p_session: other.id, p_member: M.id })).toBe(`${name('m')} is already in a morning session that day.`);
+  const runS = await session({ date: day(930), time: '07:15', type: 'run' });
+  expect(await A.rpc('admin_add_signup', { p_session: runS.id, p_member: M.id, p_bike: true })).toBe('Only erg sessions have on bike.');
+  expect(await A.rpc('admin_add_signup', { p_session: runS.id, p_member: M.id })).toBe(null);   // runs don't count
+  expect(await A.rpc('admin_add_signup', { p_session: (await session({ date: day(-1) })).id, p_member: O.id })).toBe('That session has finished.');
+  expect(await A.rpc('admin_add_signup', { p_session: crypto.randomUUID(), p_member: O.id })).toBe('That session no longer exists.');
+  expect(await A.rpc('admin_add_signup', { p_session: runS.id, p_member: crypto.randomUUID() })).toBe('That person no longer has an account.');
+});

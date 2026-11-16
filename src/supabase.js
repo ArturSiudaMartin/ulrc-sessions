@@ -63,6 +63,7 @@ export function supabaseStore(url, key) {
     leave: id => rpc('leave_session', { p_session: id }),
     toggleBike: id => rpc('toggle_bike', { p_session: id }),
     removeSignup: (id, member) => rpc('admin_remove_signup', { p_session: id, p_member: member }),
+    addSignup: (id, member, bike) => rpc('admin_add_signup', { p_session: id, p_member: member, p_bike: !!bike }),
     saveSession: (v, id) => rpc('save_session', { p_id: id || null, p: v }),
     deleteSession: id => rpc('delete_session', { p_id: id }),
     savePlans: list => rpc('save_plans', { p: list.map(({ value, id }) => id ? { ...value, id } : value) }),

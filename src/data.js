@@ -13,6 +13,7 @@ export function memoryStore({ me, members = [], sessions = [], plans = [], timet
     leave: ok(id => L.leave(db.sessions, id, db.me)),
     toggleBike: ok(id => L.toggleBike(db.sessions, id, db.me)),
     removeSignup: ok((id, member) => L.leave(db.sessions, id, member)),   // admin only
+    addSignup: ok((id, member, bike) => L.addSomeone(db.sessions, id, member, bike, db.members.find(m => m.id === member)?.name)),   // admin only
     saveSession: ok((v, id) => L.sameTime(db.sessions, v, id) || void L.saveSession(db.sessions, v, id)),
     deleteSession: ok(id => L.removeSession(db.sessions, id)),
     savePlans: ok(list => { list.forEach(({ value, id }) => L.savePlan(db.plans, value, id)); }),

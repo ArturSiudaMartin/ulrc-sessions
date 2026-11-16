@@ -8,7 +8,7 @@ import { readTimetable } from './timetable.js';
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
-  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null;   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
+  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null, aedit = null;   // aedit: the session whose Add someone form is open (admins)   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -274,7 +274,15 @@ export function start(store) {
   const names = s => !s.signups.length ? '<p class="names">No one signed up yet</p>'
     : `<details class="names att" data-id="${s.id}"${openAtt.has(s.id) ? ' open' : ''}><summary><span class="sh">Show attending</span><span class="hd">Hide attending</span></summary>${!adminOn ? `<p>${s.signups.map(who).join(', ')}</p>`
       : `<ul class="adm">${s.signups.map(x => `<li><span>${who(x)}</span><button class="sm" type="button" data-act="adminremove" data-id="${s.id}" data-m="${x.member}">Remove</button></li>`).join('')}</ul>`}</details>`;
-  const tools = s => `<div class="acts">${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
+  // Admins: add someone to a session (anyone with an account who isn't on it yet)
+  const addForm = s => { const on = new Set(s.signups.map(x => x.member));
+    const people = data.members.filter(m => !m.removed_at && !on.has(m.id)).sort((a, b) => a.name.localeCompare(b.name));
+    return `<form class="form addp" data-kind="addsomeone" data-id="${s.id}" novalidate>
+      <label class="f">Add someone<select id="as-m"><option value="">Choose a person</option>${people.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label>
+      ${s.type === 'erg' ? '<label class="chk"><input type="checkbox" id="as-bike"><span>On bike</span></label>' : ''}
+      <p class="err" id="as-err" role="alert" hidden></p>
+      <div class="acts"><button class="sm pri" type="submit">Add</button>${btn('acancel', s, 'Cancel', 'class="sm"')}</div></form>`; };
+  const tools = s => aedit === s.id ? addForm(s) : `<div class="acts">${btn('aopen', s, 'Add someone', 'class="sm"')}${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
   const card = (s, canAct) => { const st = stats(s); return `<li class="sess">
     <div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
     <div class="what"><div class="row"><h4>${TYPES[s.type]}</h4>${st.full ? '<span class="full">Session full</span>' : ''}${st.bikeFull ? '<span class="full">Bikes full</span>' : ''}</div>
@@ -291,9 +299,9 @@ export function start(store) {
     const up = tracks(); if (!up && page === 'tracker') page = 'main';
     // Three pages: the sessions, Settings and Tracker. The header has a button for each page you are not on; Menu goes back to the sessions.
     $('wholine').hidden = out; $('menubtn').hidden = out || must; $('trackbtn').hidden = !up; $('auth').hidden = !out && !must;
-    $('main').hidden = out || must || page !== 'main'; $('menu').hidden = out || must || page !== 'settings'; $('tracker').hidden = page !== 'tracker';
     $('menubtn').textContent = page === 'settings' ? 'Menu' : 'Settings'; $('menubtn').setAttribute('aria-expanded', page === 'settings');
     $('trackbtn').textContent = page === 'tracker' ? 'Menu' : 'Tracker';
+    $('main').hidden = out || must || page !== 'main'; $('menu').hidden = out || must || page !== 'settings'; $('tracker').hidden = page !== 'tracker';
     if (out || must) { $('auth').innerHTML = must ? newPassHtml() : authHtml(); return; }
     if (page === 'settings') $('menu').innerHTML = menuHtml();
     if (page === 'tracker') $('tracker').innerHTML = trackerHtml();
@@ -312,7 +320,7 @@ export function start(store) {
   const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
   let stale = false;   // something changed while the page couldn't be redrawn; it is, as soon as it can be
   let loads = 0;   // reloads can overlap; only the newest one draws, so a slow older answer never puts old data back
-  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, !!ttDraft]);   // what's open on the page
+  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, aedit, !!ttDraft]);   // what's open on the page
   async function refresh() {
     const n = ++loads, was = opened(); let d = data;
     try { d = await store.load(); } catch (e) { say(e.message); }
@@ -337,7 +345,7 @@ export function start(store) {
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  const go = to => { page = page === to ? 'main' : to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; views = {}; render(); scrollTo(0, 0); };
+  const go = to => { page = page === to ? 'main' : to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; aedit = null; views = {}; render(); scrollTo(0, 0); };
   $('menubtn').onclick = () => go('settings');
   $('trackbtn').onclick = () => go('tracker');
   const app = $('app');
@@ -361,6 +369,8 @@ export function start(store) {
     if (act === 'scancel') { sedit = null; return render(); }
     if (act === 'tedit') { tedit = id; render(); return $('k-m').focus(); }
     if (act === 'tcancel') { tedit = null; return render(); }
+    if (act === 'aopen') { aedit = id; render(); return $('as-m').focus(); }
+    if (act === 'acancel') { aedit = null; return render(); }
     if (act === 'trefresh') { views[ttab] = undefined; return render(); }
     if (act === 'tremove' || act === 'tretry') { b.disabled = true; tedit = null; return send(act === 'tremove' ? store.removeEntry(id) : store.retryEntry(id)); }
     if (act === 'ttcheck') { ttDraft = structuredClone(data.timetables.find(t => t.month === id)); confirmDel = null; return render(); }
@@ -413,6 +423,12 @@ export function start(store) {
       if (!err) await refresh();   // redraws the menu, so the message comes after
       $('m-msg').className = err ? 'err' : 'ok'; show('m-msg', text);
       return;
+    }
+    if (kind === 'addsomeone') {   // an admin adds someone; refused: the form stays, with why
+      const who = $('as-m').value; if (!who) return show('as-err', 'Choose who to add.');
+      const err = await busy(f, () => store.addSignup(f.dataset.id, who, $('as-bike') && $('as-bike').checked));
+      if (err) return show('as-err', err);
+      aedit = null; return refresh();
     }
     if (kind === 'track') {   // saved, then put in the spreadsheet; if only the spreadsheet failed, the card says why and offers Try again
       const id = f.dataset.id, mt = $('k-m').value.trim().replace(/[ ,]/g, ''), seconds = $('k-time') ? parseTime($('k-time').value) : null;
@@ -495,7 +511,7 @@ export function start(store) {
   });
   /* Live updates: other people's changes redraw the page, but never while someone is typing, choosing a password,
      or has a form, a confirm button or Settings open. Those wait, and show as soon as the person is done. */
-  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit
+  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit || !!aedit
     || (app.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
   async function live() { if (occupied()) { stale = true; return; } stale = false; await refresh(); }
   setInterval(() => { if (stale && !occupied()) live(); }, 2000);
