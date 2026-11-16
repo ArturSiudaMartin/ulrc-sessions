@@ -1,0 +1,65 @@
+// The Tracker page's tabs: the rankings function reads the TEST COPIES of the erg and men's sheets (the test project's TEST_SHEETS),
+// as they were copied on 16/11/2026, and only the men's squad admins can.
+import { test, expect, beforeAll, afterAll } from 'vitest';
+import { server, run, ok, keeper, member, tidy } from './helpers.js';
+import { MEN, OWN, REAL_OWN, google, copyTab } from './google.js';
+
+let A, M, W;
+const ask = async (who, view) => { const { data, error } = await who.c.functions.invoke('rankings', { body: { view } }); if (error) throw error; return data; };
+const read = async view => { const r = await ask(A, view); expect(r.error).toBeUndefined(); return r; };   // a refusal shows its reason
+beforeAll(async () => {
+  await keeper();
+  [A, M, W] = await Promise.all([member('rka', true), member('rkm', false), member('rkw', true)]);
+  await ok(server.from('profiles').update({ squad: 'men' }).in('id', [A.id, M.id]));
+  await ok(server.from('profiles').update({ squad: 'women' }).eq('id', W.id));
+}, 30000);
+afterAll(tidy);
+
+test('erg rankings: every session in the sheet, hidden tabs too, newest first, with its table, row colours and key', async () => {
+  const { erg } = await read('erg');
+  expect(erg.length).toBeGreaterThanOrEqual(28);
+  expect(erg.map(s => s.date)).toEqual([...erg.map(s => s.date)].sort().reverse());
+  expect(erg[0]).toMatchObject({ title: "Week 10: 8x1' on7'r", date: '2026-11-13', workout: '8x1min 7min rest' });
+  const s = erg.find(x => x.title === "Week 10: 8x500m 5'r");
+  expect(s.columns.slice(0, 4)).toEqual(['Rank', 'Name', 'Split/500m', 'Rate']);   // Time/Distance is empty for everyone, so it's left out
+  expect(s.rows[0].cells.slice(0, 3)).toEqual(['1', 'Liam', '1:30.2']);
+  expect(s.rows.find(r => r.cells[1] === 'Ian').colour).not.toBe(null);
+  expect(s.rows.some(r => r.cells[1] === 'Stevie')).toBe(false);                     // no result, not shown
+  expect(s.key.map(k => k.text)).toContain('RP3');
+  expect(erg.find(x => x.title === 'October 2k')).toMatchObject({ date: '2026-10-30', workout: '2k Test' });   // hidden in the sheet, still shown
+  expect(erg.find(x => x.title === 'Week 4: 6x500m').date).toBe('2026-09-28');                                // "28/09/2026 (TRIALS WEEK)"
+  expect(erg.at(-1).title).toBe('Pre Season 2K');                                                              // the oldest last
+  for (const t of ['TEMPLATE', 'Attendance', 'Pre Season Graph', 'Squad List']) expect(erg.some(x => x.title === t)).toBe(false);   // not sessions
+}, 30000);
+
+test('mileage: the weeks and months someone has done something in, newest first, without the notes column', async () => {
+  const { miles } = await read('miles');
+  expect(miles.weeks[0]).toMatchObject({ month: 'November', week: '10', date: '9/11' });
+  expect(miles.weeks[0].avg).toBeGreaterThan(0);
+  expect(miles.weeks[0].people[0]).toEqual({ name: 'Eoin', km: 112 });
+  expect(miles.weeks.map(w => w.week)).toEqual(['10', '9', '8', '7', '6']);
+  expect(JSON.stringify(miles)).not.toMatch(/Note/);
+  expect(miles.months.map(m => m.month)).toEqual(['November', 'October']);
+  expect(miles.months[0].people.slice(0, 2)).toEqual([{ rank: '1', name: 'Artur', km: 230.5 }, { rank: '2', name: 'Rowan', km: 218 }]);   // Artur's km come in from his own sheet
+  expect(miles.months[1].people[0]).toEqual({ rank: '1', name: 'Adam Grace', km: 340 });
+}, 30000);
+
+test('the Spreadsheet button: your own tab in the men\'s sheet, or your own sheet', async () => {
+  const doc = id => `https://docs.google.com/spreadsheets/d/${id}/edit`;
+  expect(await ask(A, 'sheet')).toEqual({ sheet: { url: doc(MEN) } });                      // no tab named after them: the sheet's first page
+  await ok(server.from('profiles').update({ results_to: 'Sean' }).eq('id', A.id));           // a nickname: Sean's tab (sheet 127)
+  expect(await ask(A, 'sheet')).toEqual({ sheet: { url: doc(MEN) + '#gid=127' } });
+  await ok(server.from('profiles').update({ results_to: doc(REAL_OWN) }).eq('id', A.id));   // their own sheet (on the test project, its copy)
+  expect(await ask(A, 'sheet')).toEqual({ sheet: { url: doc(OWN) } });
+  await ok(server.from('profiles').update({ results_to: null }).eq('id', A.id));
+  const drop = await copyTab(`Test ${run} rka`);                                                 // a tab named after them, added just now: found at once
+  try {
+    const gid = (await google(MEN, 'GET', '?fields=sheets.properties(title,sheetId)')).sheets.find(s => s.properties.title === `Test ${run} rka`).properties.sheetId;
+    expect(await ask(A, 'sheet')).toEqual({ sheet: { url: doc(MEN) + '#gid=' + gid } });
+  } finally { await drop(); }
+}, 60000);
+
+test('only the men\'s squad admins can see them', async () => {
+  for (const who of [M, W]) expect(await ask(who, 'erg')).toEqual({ error: 'The tracker is only for the men\'s squad admins for now.' });
+  expect(await ask(A, 'other')).toEqual({ error: 'Choose erg or miles.' });
+}, 30000);

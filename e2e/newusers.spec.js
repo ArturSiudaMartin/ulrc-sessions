@@ -90,12 +90,12 @@ test('remember me keeps the login after the browser closes; without it the login
   await logIn(page, p, p.password); await expect(page.locator('#main')).toBeVisible();
   await expect((await reopen()).locator('#main')).toBeVisible();                       // still logged in after closing the browser
 
-  await btn(page, 'Settings').click(); await btn(page, 'Log out').click();
+  await btn(page, 'Settings').click(); await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible();   // logged out before reloading
   await logIn(page, p, p.password, false); await expect(page.locator('#main')).toBeVisible();
   await page.reload(); await expect(page.locator('#main')).toBeVisible();              // still logged in in the same tab
   const n = await reopen();
   await expect(n.locator('form[data-kind=login]')).toBeVisible(); await expect(n.locator('#main')).toBeHidden();   // closing the browser logs out
 
-  await btn(page, 'Settings').click(); await btn(page, 'Log out').click();             // and ticking it again remembers again
+  await btn(page, 'Settings').click(); await btn(page, 'Log out').click(); await expect(page.locator('form[data-kind=login]')).toBeVisible();   // and ticking it again remembers again
   await logIn(page, p, p.password); await expect((await reopen()).locator('#main')).toBeVisible();
 });

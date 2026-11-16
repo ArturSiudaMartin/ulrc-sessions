@@ -22,6 +22,7 @@ export function supabaseStore(url, key) {
   const ready = new Promise(ok => sb.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') recovering = true; ok(); }));
   const rpc = async (f, a) => { const { data, error } = await sb.rpc(f, a); return error ? NO_CONNECTION : data; };
   const fn = async (name, body) => { const { data, error } = await sb.functions.invoke(name, { body }); return error ? NO_CONNECTION : data; };
+  const toSheet = async id => { const r = await fn('tracker', { session: id }); return typeof r === 'string' ? r : r.error; };
   const loginError = e => e.status === 429 ? 'Too many tries. Wait a few minutes and try again.'
     : /invalid login/i.test(e.message) ? WRONG : NO_CONNECTION;
 
@@ -41,19 +42,21 @@ export function supabaseStore(url, key) {
       await ready;
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
-      const [me, members, sessions, plans, tts] = await Promise.all([sb.rpc('my_account'), sb.from('profiles').select('id, name, first_name, last_name, removed_at'),
-        sb.from('sessions').select('*, signups(member, bike, seq)'), sb.from('plans').select('*').order('seq'), sb.from('timetables').select('month, source, days').order('month')]);
-      const err = [me, members, sessions, plans, tts].find(r => r.error);
+      const [me, members, sessions, plans, tts, entries] = await Promise.all([sb.rpc('my_account'), sb.from('profiles').select('id, name, first_name, last_name, removed_at'),
+        sb.from('sessions').select('*, signups(member, bike, seq)'), sb.from('plans').select('*').order('seq'), sb.from('timetables').select('month, source, days').order('month'),
+        sb.from('tracker_entries').select('session_id, kind, metres, seconds, removed, error')]);   // only your own
+      const err = [me, members, sessions, plans, tts, entries].find(r => r.error);
       if (err) throw new Error(NO_CONNECTION);
       const m = me.data[0];
       if (!m) { await sb.auth.signOut(); return null; }   // the account was removed
       return {
         me: { id: m.id, name: m.name, first: m.first_name, last: m.last_name, admin: m.role === 'admin', adminRequested: m.admin_requested,
-          mustChange: m.must_change_password || recovering, email: m.email || '' },
+          mustChange: m.must_change_password || recovering, email: m.email || '', squad: m.squad || '', resultsTo: m.results_to || '' },
         members: members.data.map(p => ({ id: p.id, name: p.name, first: p.first_name, last: p.last_name, removed_at: p.removed_at })), sessions: sessions.data.map(toSession),
         plans: plans.data.map(p => ({ id: p.id, name: p.name, exercises: p.exercises, ...(p.deleted ? { deleted: true } : {}) })),
         timetables: tts.data.map(t => ({ month: t.month.slice(0, 7), source: t.source, days: t.days })),
-        timetable: { days: Object.assign({}, ...tts.data.map(t => t.days)) }
+        timetable: { days: Object.assign({}, ...tts.data.map(t => t.days)) },
+        entries: Object.fromEntries(entries.data.map(e => [e.session_id, { kind: e.kind, metres: e.metres, seconds: e.seconds, removed: e.removed, error: e.error }]))
       };
     },
     join: (id, bike) => rpc('join_session', { p_session: id, p_bike: !!bike }),
@@ -66,6 +69,11 @@ export function supabaseStore(url, key) {
     deletePlan: id => rpc('delete_plan', { p_id: id }),
     saveTimetable: (month, source, days) => rpc('save_timetable', { p_month: month + '-01', p_source: source, p_days: days }),
     deleteTimetable: month => rpc('delete_timetable', { p_month: month + '-01' }),
+    // The tracker: the entry is saved, then the server function puts it in the spreadsheet (the reply is why not, if it couldn't)
+    async saveEntry(id, kind, metres, seconds) { return await rpc('save_tracker_entry', { p_session: id, p_kind: kind, p_metres: metres, p_seconds: seconds }) || toSheet(id); },
+    async removeEntry(id) { return await rpc('remove_tracker_entry', { p_session: id }) || toSheet(id); },
+    retryEntry: id => toSheet(id),
+    async view(which) { const r = await fn('rankings', { view: which }); return typeof r === 'string' ? r : r.error || r[which]; },   // the Tracker tabs: the data, or why not
 
     subscribe(onChange) {   // live updates: calls onChange soon after anyone changes sessions, sign-ups, plans or timetables
       let ch = null, wait;
@@ -114,6 +122,7 @@ export function supabaseStore(url, key) {
     async users() { const { data, error } = await sb.rpc('admin_users'); return error ? [] : data.filter(u => !u.removed_at); },
     setRole: (user, role) => rpc('set_role', { p_user: user, p_role: role }),
     decideRequest: (user, approve) => rpc('decide_admin_request', { p_user: user, p_approve: approve }),
+    setSquad: (user, squad, resultsTo) => rpc('set_squad', { p_user: user, p_squad: squad, p_results_to: resultsTo }),
     async removeAccount(user) { const r = await fn('admin', { action: 'remove', user }); return typeof r === 'string' ? r : r.error; }
   };
 }

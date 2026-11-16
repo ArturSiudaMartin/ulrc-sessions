@@ -4,9 +4,9 @@ import { test, expect, beforeAll, afterAll } from 'vitest';
 import { server, client, run, KEEPER, addr, ok, day, keeper, member, track, tidy, again } from './helpers.js';
 let A, B, M, N, O;   // admins A and B; members M, N and O
 let at = 0;   // each session gets its own start time unless the test picks one: the same session can't run twice at the same time
-async function session(f) {   // creates a session as admin A and returns it
+async function session(f) {   // creates a session as admin A and returns it. Dates are far ahead, so real sessions on the test site never get in the way
   const note = `test ${run} ${crypto.randomUUID()}`;
-  expect(await A.rpc('save_session', { p_id: null, p: { date: day(1), time: '05:' + String(at++).padStart(2, '0'), type: 'erg', ...f, note } })).toBe(null);
+  expect(await A.rpc('save_session', { p_id: null, p: { date: day(901), time: '05:' + String(at++).padStart(2, '0'), type: 'erg', ...f, note } })).toBe(null);
   return (await ok(server.from('sessions').select().eq('note', note)))[0];
 }
 const signups = async id => ok(server.from('signups').select('member, bike, seq').eq('session_id', id).order('seq'));
@@ -36,11 +36,11 @@ test('members read sessions and names, but never usernames', async () => {
 
 test('members cannot change anything directly, or make themselves admin', async () => {
   const s = await session({});
-  expect((await M.c.from('sessions').insert({ day: day(1), start_time: '07:00', type: 'run' })).error).toBeTruthy();
+  expect((await M.c.from('sessions').insert({ day: day(901), start_time: '07:00', type: 'run' })).error).toBeTruthy();
   expect((await M.c.from('signups').insert({ session_id: s.id, member: M.id })).error).toBeTruthy();
   expect((await M.c.from('profiles').update({ role: 'admin' }).eq('id', M.id)).error).toBeTruthy();
   expect((await M.c.from('sessions').delete().eq('id', s.id)).error).toBeTruthy();
-  for (const [f, a] of [['save_session', { p_id: null, p: { date: day(1), time: '07:00', type: 'run' } }], ['delete_session', { p_id: s.id }],
+  for (const [f, a] of [['save_session', { p_id: null, p: { date: day(901), time: '07:00', type: 'run' } }], ['delete_session', { p_id: s.id }],
     ['save_plans', { p: [{ name: 'x', exercises: [{ name: 'Squat' }] }] }], ['delete_plan', { p_id: s.id }], ['admin_remove_signup', { p_session: s.id, p_member: A.id }],
     ['set_role', { p_user: M.id, p_role: 'admin' }], ['decide_admin_request', { p_user: M.id, p_approve: true }]])
     expect(await M.rpc(f, a)).toBe('Only admins can do that.');
@@ -51,7 +51,7 @@ test('members cannot change anything directly, or make themselves admin', async 
 });
 
 test('saving a session checks every field again on the server', async () => {
-  const bad = async p => A.rpc('save_session', { p_id: null, p: { date: day(1), time: '07:00', type: 'erg', ...p } });
+  const bad = async p => A.rpc('save_session', { p_id: null, p: { date: day(901), time: '07:00', type: 'erg', ...p } });
   expect(await bad({ date: '2026-02-31' })).toBe('Pick a date.');
   expect(await bad({ date: 'soon' })).toBe('Pick a date.');
   expect(await bad({ time: '7.00' })).toBe('Enter the start time as HH:MM or HH.MM, 24-hour, for example 17:00 or 17.00.');
@@ -70,30 +70,30 @@ test('saving a session checks every field again on the server', async () => {
 });
 
 test('the same session can run more than once a day, but not twice at the same time', async () => {
-  const s = await session({ date: day(5), time: '06:00', tt: '2026-11-03#0' });
-  const add = (time, type = 'erg', id = null) => A.rpc('save_session', { p_id: id, p: { date: day(5), time, type, tt: '2026-11-03#0', note: `test ${run} same time` } });
+  const s = await session({ date: day(905), time: '06:00', tt: '2026-11-03#0' });
+  const add = (time, type = 'erg', id = null) => A.rpc('save_session', { p_id: id, p: { date: day(905), time, type, tt: '2026-11-03#0', note: `test ${run} same time` } });
   expect(await add('06:00')).toBe('There is already an Erg session at 06:00 that day. Pick another start time.');
   expect(await add('06:00', 'weights')).toBe(null);                                    // another type at the same time is fine
   expect(await add('06:00', 'weights')).toBe('There is already a Weights session at 06:00 that day. Pick another start time.');
   expect(await add('17:00')).toBe(null);                                               // the same session later that day
   expect(await add('17:00', 'erg', s.id)).toMatch(/^There is already an Erg session at 17:00/);   // nor moved onto it
   expect(await add('06:00', 'erg', s.id)).toBe(null);                                  // saving it unchanged is fine
-  expect((await ok(server.from('sessions').select('id').eq('day', day(5)).eq('tt', '2026-11-03#0'))).length).toBe(3);
+  expect((await ok(server.from('sessions').select('id').eq('day', day(905)).eq('tt', '2026-11-03#0'))).length).toBe(3);
 });
 
 test('editing keeps sign-ups and the timetable link; changing type clears what no longer applies', async () => {
   const s = await session({ limit: 3, tt: '2026-11-03#0' });
   await M.rpc('join_session', { p_session: s.id, p_bike: true }); await N.rpc('join_session', { p_session: s.id });
-  expect(await A.rpc('save_session', { p_id: s.id, p: { date: day(1), time: '07:15', type: 'erg', limit: 1, note: s.note } })).toBe(null);
+  expect(await A.rpc('save_session', { p_id: s.id, p: { date: day(901), time: '07:15', type: 'erg', limit: 1, note: s.note } })).toBe(null);
   expect((await signups(s.id)).length).toBe(2);                                         // lowering the limit removes no one
   expect((await ok(server.from('sessions').select('tt').eq('id', s.id)))[0].tt).toBe('2026-11-03#0');
-  expect(await A.rpc('save_session', { p_id: s.id, p: { date: day(1), time: '07:15', type: 'weights', note: s.note } })).toBe(null);
+  expect(await A.rpc('save_session', { p_id: s.id, p: { date: day(901), time: '07:15', type: 'weights', note: s.note } })).toBe(null);
   expect((await signups(s.id)).some(x => x.bike)).toBe(false);                          // no bikes once it isn't erg
-  expect(await A.rpc('save_session', { p_id: crypto.randomUUID(), p: { date: day(1), time: '07:00', type: 'run' } })).toBe('That session no longer exists.');
+  expect(await A.rpc('save_session', { p_id: crypto.randomUUID(), p: { date: day(901), time: '07:00', type: 'run' } })).toBe('That session no longer exists.');
 });
 
 test('join, leave, full sessions and bikes', async () => {
-  const s = await session({ limit: 1, date: day(20) });
+  const s = await session({ limit: 1, date: day(920) });
   expect(await M.rpc('join_session', { p_session: s.id })).toBe(null);
   expect(await M.rpc('join_session', { p_session: s.id })).toBe('Already signed up.');
   expect(await N.rpc('join_session', { p_session: s.id })).toBe('Session full');
@@ -103,25 +103,25 @@ test('join, leave, full sessions and bikes', async () => {
   expect(await N.rpc('toggle_bike', { p_session: s.id })).toBe(null);
   expect((await signups(s.id)).map(x => [x.member, x.bike])).toEqual([[M.id, true], [N.id, false]]);   // join order kept
   expect(await M.rpc('leave_session', { p_session: s.id })).toBe(null);
-  const b = await session({ limit: 20, date: day(21) });
+  const b = await session({ limit: 20, date: day(921) });
   for (const x of [A, B, M, N]) expect(await x.rpc('join_session', { p_session: b.id, p_bike: true })).toBe(null);
   expect(await O.rpc('join_session', { p_session: b.id, p_bike: true })).toBe('Bikes full');
   expect(await O.rpc('join_session', { p_session: b.id })).toBe(null);
   expect(await O.rpc('toggle_bike', { p_session: b.id })).toBe('Bikes full');
-  const w = await session({ type: 'weights', time: '18:00', date: day(21) });
+  const w = await session({ type: 'weights', time: '18:00', date: day(921) });
   expect(await O.rpc('join_session', { p_session: w.id, p_bike: true })).toBe('Only erg sessions have on bike.');
   expect(await O.rpc('toggle_bike', { p_session: w.id })).toBe('Not available.');
   expect(await O.rpc('join_session', { p_session: crypto.randomUUID() })).toBe('That session no longer exists.');
 });
 
 test('one morning and one evening per day; runs don\'t count', async () => {
-  const [m1, m2, ev, run1] = [await session({ date: day(2), time: '06:30' }), await session({ date: day(2), time: '12:00', type: 'weights' }),
-    await session({ date: day(2), time: '12:01', type: 'weights' }), await session({ date: day(2), time: '07:00', type: 'run' })];
+  const [m1, m2, ev, run1] = [await session({ date: day(902), time: '06:30' }), await session({ date: day(902), time: '12:00', type: 'weights' }),
+    await session({ date: day(902), time: '12:01', type: 'weights' }), await session({ date: day(902), time: '07:00', type: 'run' })];
   expect(await M.rpc('join_session', { p_session: m1.id })).toBe(null);
   expect(await M.rpc('join_session', { p_session: m2.id })).toBe('You can only be in one morning session at a time.');
   expect(await M.rpc('join_session', { p_session: ev.id })).toBe(null);
   expect(await M.rpc('join_session', { p_session: run1.id })).toBe(null);
-  const other = await session({ date: day(3), time: '06:30' });
+  const other = await session({ date: day(903), time: '06:30' });
   expect(await M.rpc('join_session', { p_session: other.id })).toBe(null);             // another day is fine
 });
 
@@ -142,7 +142,7 @@ test('two people taking the last place at the same moment: only one gets it', as
     expect(r.filter(x => x === 'Session full').length).toBe(2);
     expect((await signups(s.id)).length).toBe(1);
   }
-  const b = await session({ date: day(9) });
+  const b = await session({ date: day(909) });
   await A.rpc('join_session', { p_session: b.id, p_bike: true }); await B.rpc('join_session', { p_session: b.id, p_bike: true });
   await M.rpc('join_session', { p_session: b.id, p_bike: true });
   const r = await Promise.all([N, O].map(x => x.rpc('join_session', { p_session: b.id, p_bike: true })));
@@ -172,7 +172,7 @@ test('weights plans: checked, edited in place, deleted but kept on sessions', as
   expect((await ok(M.c.from('plans').select('exercises').eq('id', tue.id)))[0].exercises[0].name).toBe('Front squat');
   expect(await A.rpc('delete_plan', { p_id: tue.id })).toBe(null);
   expect(await A.rpc('save_session', { p_id: w.id, p: { date: w.day, time: '18:30', type: 'weights', planId: tue.id, note: w.note } })).toBe(null);   // kept on its session
-  expect(await A.rpc('save_session', { p_id: null, p: { date: day(1), time: '18:00', type: 'weights', planId: tue.id } })).toBe('That plan can no longer be picked.');
+  expect(await A.rpc('save_session', { p_id: null, p: { date: day(901), time: '18:00', type: 'weights', planId: tue.id } })).toBe('That plan can no longer be picked.');
   expect(await save([{ id: tue.id, name: 'Back ' + run, exercises: [{ name: 'Squat' }] }])).toBe('That plan no longer exists.');
 });
 

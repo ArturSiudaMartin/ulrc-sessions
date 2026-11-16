@@ -48,6 +48,7 @@ ul{list-style:none;margin:0;padding:0}
 .full{background:var(--green);color:var(--on-green);font-size:13px;font-weight:600;padding:2px 8px;border-radius:2px}
 .what p{margin:0}
 .count{font-weight:500;font-variant-numeric:tabular-nums}
+.trk{margin-top:8px}.trk p{margin:0 0 6px}
 .blocks{display:flex;flex-direction:column;gap:6px;margin-block:2px}
 .bl{display:flex;flex-direction:column;min-width:0}
 .bl b{font-size:17px;font-weight:500;overflow-wrap:anywhere}
@@ -61,7 +62,8 @@ ul{list-style:none;margin:0;padding:0}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .what .note{font-size:14px;color:var(--muted);margin-top:8px}
 .adm{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.adm li{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted)}
+.adm li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted)}
+.adm .sq{flex-basis:100%;margin:4px 0 8px}
 .adm b{color:var(--fg);font-weight:600}
 .lim{display:flex;align-items:center;gap:12px;min-height:44px}
 .lim b{font-size:18px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
@@ -94,7 +96,7 @@ ul{list-style:none;margin:0;padding:0}
 .plan{display:flex;flex-direction:column;gap:2px;margin-block:2px}
 .ex{display:flex;flex-direction:column;gap:2px}
 .ex li{display:flex;justify-content:space-between;gap:12px;font-size:15px}
-.ex span{min-width:0;overflow-wrap:anywhere}
+.ex span{min-width:0}
 .ex b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ex i{display:block;font-style:normal;font-size:13px;color:var(--muted)}
 .what .err,.err{color:var(--fg);font-weight:600;font-size:14px;margin:0}
@@ -104,7 +106,7 @@ ul{list-style:none;margin:0;padding:0}
 #auth .form,#menu .form{margin-top:0}
 .ok{margin:0;font-size:14px;color:var(--accent-text);font-weight:600}
 .ul li{align-items:flex-start;flex-wrap:wrap}
-.ul li>div{display:flex;flex-direction:column;min-width:0}
+.ul li>div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}   /* a long name wraps rather than spilling over the next person */
 .ul li>div span{font-size:14px}
 .tte{align-items:stretch}
 .t-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -112,3 +114,13 @@ ul{list-style:none;margin:0;padding:0}
 .t-sum span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 .t-sum .acts{margin:0}
 .t-fields{display:flex;flex-direction:column;gap:8px}
+#tview h3{margin:8px 0 0;font-size:16px}
+.erg>button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}.erg>button span{color:var(--muted);font-size:14px}
+.erg>p{margin:8px 0}
+.tbl{overflow-x:auto;margin-top:8px}.tbl table{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.tbl th{color:var(--muted);font-weight:normal}
+.tbl tr.you td{font-weight:bold}
+.key{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;font-size:14px}.key span{padding:2px 8px;border-radius:4px;white-space:pre-line}
+.uacts{display:grid;grid-template-columns:auto 8.5em 5.6em;gap:8px}.uacts button{width:100%;padding:0 8px}   /* Squad, Make admin/member, Remove: the same places on every row */
+.uacts.conf{display:flex}.uacts.conf button{width:auto;padding:0 12px}
+a.sheet{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0 16px;margin-bottom:12px;border:1px solid var(--line);border-radius:4px;color:var(--fg);text-decoration:none;font-weight:600}

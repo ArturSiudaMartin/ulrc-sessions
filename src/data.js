@@ -2,13 +2,13 @@
    Every action resolves to null on success, or the reason it was refused, so a server-backed store can drop in. */
 import * as L from './logic.js';
 
-export function memoryStore({ me, members = [], sessions = [], plans = [], timetables = [] }) {   // timetables: [{ month: 'YYYY-MM', source, days }]
-  const db = { me, members, sessions, plans, timetables };   // db.me can change, so tests can look as a member
+export function memoryStore({ me, members = [], sessions = [], plans = [], timetables = [], views = {} }) {   // timetables: [{ month: 'YYYY-MM', source, days }]; views: what the Tracker tabs show, { erg, miles }
+  const db = { me, members, sessions, plans, timetables, entries: {} };   // db.me can change, so tests can look as a member. entries: the tracker, { member: { session: entry } } (no spreadsheet here)
   const ok = f => async (...a) => f(...a) ?? null;
   return {
     db,   // raw data, for tests that set up a state directly
     async load() { return structuredClone({ me: db.members.find(m => m.id === db.me), members: db.members, sessions: db.sessions, plans: db.plans,
-      timetables: db.timetables, timetable: { days: Object.assign({}, ...db.timetables.map(t => t.days)) } }); },
+      timetables: db.timetables, timetable: { days: Object.assign({}, ...db.timetables.map(t => t.days)) }, entries: db.entries[db.me] || {} }); },
     join: ok((id, bike) => L.join(db.sessions, id, db.me, bike)),
     leave: ok(id => L.leave(db.sessions, id, db.me)),
     toggleBike: ok(id => L.toggleBike(db.sessions, id, db.me)),
@@ -18,6 +18,11 @@ export function memoryStore({ me, members = [], sessions = [], plans = [], timet
     savePlans: ok(list => { list.forEach(({ value, id }) => L.savePlan(db.plans, value, id)); }),
     deletePlan: ok(id => L.deletePlan(db.plans, id)),
     saveTimetable: ok((month, source, days) => { db.timetables = db.timetables.filter(t => t.month !== month).concat({ month, source, days }); }),   // saving a month again replaces it
-    deleteTimetable: ok(month => { db.timetables = db.timetables.filter(t => t.month !== month); })
+    deleteTimetable: ok(month => { db.timetables = db.timetables.filter(t => t.month !== month); }),
+    saveEntry: ok((id, kind, metres, seconds) => L.trackError(db.sessions.find(s => s.id === id), db.me, kind, metres, seconds)
+      || void ((db.entries[db.me] ??= {})[id] = { kind, metres, seconds, error: null })),
+    removeEntry: ok(id => { delete db.entries[db.me]?.[id]; }),
+    retryEntry: ok(() => {}),
+    view: async which => structuredClone(views[which]) ?? 'The spreadsheet could not be read.'   // the Tracker tabs: the data, or why not
   };
 }

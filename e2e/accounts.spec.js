@@ -8,6 +8,7 @@ test.describe.configure({ mode: 'serial' });
 test.afterAll(tidy);
 const btn = (page, t) => page.getByRole('button', { name: t, exact: true });
 const idOf = async who => { const [p] = await ok(server.from('profiles').select('id').eq('first_name', who.first).eq('last_name', who.last)); track(p.id); return p.id; };
+const FN = { timeout: 20000 };   // the server functions (remove account, reset link) can take several seconds to wake up
 const fillName = async (page, who) => { await page.fill('#a-first', who.first); await page.fill('#a-last', who.last); };
 
 test('sign up with first name and surname, stay logged in, log out, log in again', async ({ page }, info) => {
@@ -83,12 +84,32 @@ test("admins: requests, roles and removing accounts, but no setting other people
   await expect(row(t + 'req').locator('div span')).toHaveText('member');
   // admins can't set anyone's password: there's no button for it, only Make admin/member and Remove
   await expect(adm.getByRole('button', { name: 'Reset password' })).toHaveCount(0); await expect(page.locator('#u-pass')).toHaveCount(0);
-  await expect(row(t + 'mem').getByRole('button')).toHaveText(['Make admin', 'Remove']);
+  await expect(row(t + 'mem').getByRole('button')).toHaveText(['Squad', 'Make admin', 'Remove']);
+  // put a member in a squad (their mileage goes to the tab named after them, so there's no box for it); Cancel leaves it as it was
+  await row(t + 'mem').getByRole('button', { name: 'Squad' }).click(); await row(t + 'mem').getByRole('button', { name: 'Cancel' }).click();
+  await expect(row(t + 'mem').locator('div span')).toHaveText('member');
+  await row(t + 'mem').getByRole('button', { name: 'Squad' }).click();
+  await expect(page.locator('#s-to')).toHaveCount(0);
+  await page.selectOption('#s-squad', 'men'); await btn(page, 'Save squad').click();
+  await expect(row(t + 'mem').locator('div span')).toHaveText('member · Men');
+  expect((await ok(server.from('profiles').select('squad, results_to').eq('id', M.id)))[0]).toEqual({ squad: 'men', results_to: null });
+  // a long name with no spaces wraps on a phone instead of spilling over the next person and covering their buttons
+  await ok(server.from('profiles').update({ name: 'W'.repeat(60) }).eq('id', M.id)); await page.reload(); await btn(page, 'Settings').click();   // the longest a name can be
+  const width = await page.evaluate(() => innerWidth), long = adm.locator('.ul li', { has: page.locator(`[data-id="${M.id}"]`) });
+  for (const box of [await long.boundingBox(), await row(t + 'gone').boundingBox()]) expect(box.x + box.width).toBeLessThanOrEqual(width);
+  await row(t + 'gone').getByRole('button', { name: 'Make admin' }).click({ trial: true, timeout: 5000 });   // nothing covers it
+  // every row's buttons are in the same places, Make admin and Make member the same width, your own row (no Remove) too
+  const at = async (who, act) => (await row(who).locator(`[data-act=${act}]`).boundingBox());
+  const rows = [[t + 'adm', 'mkmember'], [t + 'req', 'mkadmin'], [t + 'gone', 'mkadmin']];
+  const boxes = await Promise.all(rows.map(async ([who, act]) => [await at(who, 'squad'), await at(who, act)]));
+  for (const [sq, role] of boxes) { expect(sq.x).toBeCloseTo(boxes[0][0].x, 0); expect(role.x).toBeCloseTo(boxes[0][1].x, 0); expect(role.width).toBeCloseTo(boxes[0][1].width, 0); }
+  const rm = await at(t + 'gone', 'uremove'), [sq, role] = boxes[2];
+  expect(role.x - (sq.x + sq.width)).toBeCloseTo(rm.x - (role.x + role.width), 0);   // the same gap between each
   // remove an account, with a second tap
   await row(t + 'gone').getByRole('button', { name: 'Remove' }).click();
   await row(t + 'gone').getByRole('button', { name: 'Cancel' }).click();
   await row(t + 'gone').getByRole('button', { name: 'Remove' }).click(); await row(t + 'gone').getByRole('button', { name: 'Confirm remove' }).click();
-  await expect(row(t + 'gone')).toHaveCount(0);
+  await expect(row(t + 'gone')).toHaveCount(0, FN);
   expect((await server.auth.admin.getUserById(G.id)).error).toBeTruthy();
   await expect(row(t + 'adm').getByRole('button', { name: 'Remove' })).toHaveCount(0);   // admins can't remove themselves here
 });
@@ -97,7 +118,7 @@ test('forgot password, and opening a reset link', async ({ page }, info) => {
   const p = await member(info.project.name[0] + 'fgt', false, { contact_email: 'fgt@example.com' });
   await page.goto('/'); await btn(page, 'Forgot password').click();
   await fillName(page, p); await btn(page, 'Send reset link').click();
-  await expect(page.locator('#a-done')).toHaveText('Thanks. If that account has an email address, a reset link is on its way. It works for one hour.');
+  await expect(page.locator('#a-done')).toHaveText('Thanks. If that account has an email address, a reset link is on its way. It works for one hour.', FN);
   expect((await ok(server.from('reset_requests').select('at').eq('id', p.id))).length).toBe(1);
   const { properties } = await ok(server.auth.admin.generateLink({ type: 'recovery', email: `${p.username}@users.ulrc.invalid`, options: { redirectTo: 'http://localhost:5174/' } }));
   await page.goto(properties.action_link);

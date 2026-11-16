@@ -1,13 +1,14 @@
 /* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
 import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN,
-  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime, shortName } from './logic.js';
+  cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime, shortName, trackable } from './logic.js';
+import { KINDS, NAMES, km, parseTime, showTime, tabFor } from '../supabase/functions/_shared/tracker.js';
 import { fileRows, pdfPages } from './reader.js';
 import { readTimetable } from './timetable.js';
 
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
-  let view = 'login', menuOpen = false, users = [], uedit = null;   // uedit is { id } while removing someone on the Users list
+  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null;   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -65,13 +66,17 @@ export function start(store) {
   /* Admins: everyone's account. */
   const usersHtml = () => {
     const req = users.filter(u => u.admin_requested);
-    const row = u => `<li><div><b>${esc(u.name)}</b><span>${u.role === 'admin' ? 'admin' : 'member'}</span></div>
-      <span class="acts">${btn(u.role === 'admin' ? 'mkmember' : 'mkadmin', u, u.role === 'admin' ? 'Make member' : 'Make admin', 'class="sm"')}${
-        u.id === me() ? '' : uedit && uedit.id === u.id ? btn('uremoveyes', u, 'Confirm remove', 'class="sm pri"') + btn('ucancel', u, 'Cancel', 'class="sm"') : btn('uremove', u, 'Remove', 'class="sm"')}</span></li>`;   // nobody can set someone else's password
+    const row = u => `<li><div><b>${esc(u.name)}</b><span>${u.role === 'admin' ? 'admin' : 'member'}${u.squad ? ` · ${SQUADS[u.squad]}` : ''}</span></div>
+      ${sedit === u.id ? squadForm(u) : `<span class="acts uacts${uedit && uedit.id === u.id ? ' conf' : ''}">${btn('squad', u, 'Squad', 'class="sm"')}${btn(u.role === 'admin' ? 'mkmember' : 'mkadmin', u, u.role === 'admin' ? 'Make member' : 'Make admin', 'class="sm"')}${
+        u.id === me() ? '' : uedit && uedit.id === u.id ? btn('uremoveyes', u, 'Confirm remove', 'class="sm pri"') + btn('ucancel', u, 'Cancel', 'class="sm"') : btn('uremove', u, 'Remove', 'class="sm"')}</span>`}</li>`;   // nobody can set someone else's password
     return `<p class="label">Users</p>${req.length ? `<p class="mine">Admin requests</p><ul class="adm ul">${req.map(u => `<li><div><b>${esc(u.name)}</b></div>
       <span class="acts">${btn('approve', u, 'Approve', 'class="sm pri"')}${btn('decline', u, 'Decline', 'class="sm"')}</span></li>`).join('')}</ul>` : ''}
       <p class="err" id="u-msg" role="alert" hidden></p><ul class="adm ul">${users.map(row).join('')}</ul>`;
   };
+  const SQUADS = { men: 'Men', women: 'Women' };
+  const squadForm = u => `<form class="form sq" data-kind="squad" data-id="${u.id}" novalidate>
+    <label class="f">Squad<select id="s-squad">${opt('', 'No squad', u.squad || '')}${Object.keys(SQUADS).map(k => opt(k, SQUADS[k], u.squad || '')).join('')}</select></label>
+    <div class="acts"><button class="sm pri" type="submit">Save squad</button>${btn('scancel', u, 'Cancel', 'class="sm"')}</div></form>`;
   async function loadUsers() { users = store.users ? await store.users() : []; }
 
   /* Admins: the monthly training timetables. A PDF is read, checked and corrected day by day, then saved. */
@@ -132,6 +137,63 @@ export function start(store) {
     }
     input.value = '';
   }
+  /* The men's squad (admins only, for now): erg rankings and the mileage tracker, from the squad's Google Sheets. */
+  const tracks = () => !!data && !data.me.mustChange && data.me.admin && data.me.squad === 'men';
+  // Each tab is read from the sheets when it is first opened on a visit to the page (Refresh reads it again).
+  // views: { erg, miles } the data, a reason it couldn't be read, or 'loading'. ergOpen: the session whose table shows; week, month: the ones picked.
+  let views = {}, ergOpen = null, ergMonth = '', week = 0, month = 0;   // ergMonth: 'YYYY-MM' picked (the newest when empty)
+  async function loadView(which) {
+    views[which] = 'loading';
+    const r = await store.view(which);
+    views[which] = r; if (page === 'tracker') render();
+  }
+  const youIn = names => tabFor(names, data.me.name, data.me.first, data.me.resultsTo);   // your own row stands out: your nickname, full name or first name, as the sheet has it
+  const table = (head, rows) => `<div class="tbl"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const row = (cells, name, colour, you) => `<tr${name === you ? ' class="you"' : ''}${colour ? ` style="background:${colour};color:#0b0f0c"` : ''}>${cells.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`;
+  const ergHtml = all => { if (!all.length) return '<p class="mine">No erg sessions in the spreadsheet yet.</p>';
+    const months = [...new Set(all.map(s => s.date.slice(0, 7)))], pick = months.includes(ergMonth) ? ergMonth : months[0];   // newest first, like the sessions
+    return `<select id="t-erg-month" aria-label="Month">${months.map(m => opt(m, monthName(m), pick)).join('')}</select>` + all.filter(s => s.date.startsWith(pick)).map(s => `<div class="erg">
+      <button type="button" data-erg="${esc(s.title)}" aria-expanded="${ergOpen === s.title}"><b>${esc(s.title)}</b> <span>${dayName(s.date)} ${fmt(s.date)}</span></button>${ergOpen !== s.title ? '' : `
+      <p class="mine">${esc(s.workout)}</p>${table(s.columns, s.rows.map(r => row(r.cells, r.cells[1], r.colour, youIn(s.rows.map(x => x.cells[1])))))}${s.key.length ? `<p class="key">${s.key.map(k =>
+        `<span${k.colour ? ` style="background:${k.colour};color:#0b0f0c"` : ''}>${esc(k.text)}</span>`).join('')}</p>` : ''}`}</div>`).join(''); };
+  const milesHtml = m => { const w = m.weeks[week] ?? m.weeks[0], mo = m.months[month] ?? m.months[0];
+    return `<h3>Weekly mileage</h3>${!w ? '<p class="mine">No weeks with mileage yet.</p>' : `
+      <select id="t-week" aria-label="Week">${m.weeks.map((x, i) => `<option value="${i}"${x === w ? ' selected' : ''}>Week ${esc(x.week)}, from ${esc(x.date)} (${esc(x.month)})</option>`).join('')}</select>
+      <p class="mine">Squad average: ${w.avg} km</p>${table(['', 'Name', 'km'], w.people.map((p, i) => row([i + 1, p.name, p.km], p.name, null, youIn(w.people.map(x => x.name)))))}`}
+      <h3>Monthly rankings</h3>${!mo ? '<p class="mine">No months with mileage yet.</p>' : `
+      <select id="t-month" aria-label="Month">${m.months.map((x, i) => `<option value="${i}"${x === mo ? ' selected' : ''}>${esc(x.month)}</option>`).join('')}</select>
+      ${table(['Rank', 'Name', 'km'], mo.people.map(p => row([p.rank, p.name, p.km], p.name, null, youIn(mo.people.map(x => x.name)))))}`}
+      <p class="mine" id="up-to">Your mileage goes to: ${ownSheet() ? 'your own spreadsheet' : "your tab in the squad's spreadsheet, the one named after you"}.</p>`; };
+  // the Spreadsheet button, on the Mileage tracker tab: straight to your own tab in the squad's sheet (or your own sheet), in a new tab
+  const SHEETS_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#0f9d58" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path fill="#87ceac" d="M14 2v6h6z"/><path fill="#fff" d="M7 11h10v7H7zm1.5 1.5v1.25h3v-1.25zm4.5 0v1.25h2.5v-1.25zm-4.5 2.75v1.25h3v-1.25zm4.5 0v1.25h2.5v-1.25z"/></svg>';
+  const sheetLink = () => { const s = views.sheet; if (s === undefined) loadView('sheet');
+    return s && s.url ? `<a class="sheet" id="t-sheet" href="${esc(s.url)}" target="_blank" rel="noopener">${SHEETS_ICON}<span>Spreadsheet</span></a>` : ''; };
+  const trackerHtml = () => { const v = views[ttab];
+    if (v === undefined) loadView(ttab);
+    return `${ttab === 'miles' ? sheetLink() : ''}<div class="tabs" role="group" aria-label="Tracker view">
+      <button type="button" data-ttab="erg" aria-pressed="${ttab === 'erg'}">Erg rankings</button>
+      <button type="button" data-ttab="miles" aria-pressed="${ttab === 'miles'}">Mileage tracker</button></div>
+    <div class="panel" id="tview">${v === undefined || v === 'loading' ? '<p class="mine">Loading from the spreadsheet...</p>'
+      : typeof v === 'string' ? `<p class="err">${esc(v)}</p>` : ttab === 'erg' ? ergHtml(v) : milesHtml(v)}
+      <div class="acts"><button type="button" class="sm" data-act="trefresh">Refresh</button></div></div>`; };
+  // Beside a started erg or run session you're signed up to: what you did, for the squad's mileage spreadsheet
+  const ownSheet = () => /docs\.google\.com\/spreadsheets\/d\//.test(data.me.resultsTo);   // their own sheet takes the time too
+  const trackForm = (s, e) => `<form class="form trk" data-kind="track" data-id="${s.id}" novalidate>
+    <div class="two"><label class="f">Distance (metres)<input id="k-m" inputmode="numeric" value="${e ? e.metres : ''}" autocomplete="off"></label>
+    <label class="f">On<select id="k-kind">${KINDS[s.type].map(k => opt(k, NAMES[k], e ? e.kind : s.type)).join('')}</select></label></div>
+    ${ownSheet() ? `<label class="f">Time (optional, like 24:30)<input id="k-time" value="${e && e.seconds ? showTime(e.seconds) : ''}" autocomplete="off"></label>` : ''}
+    <p class="mine">It goes into the squad's mileage spreadsheet, which the squad can see. Bike counts as half.</p>
+    <p class="err" id="k-err" hidden></p>
+    <div class="acts"><button class="sm pri" type="submit">Save</button>${e ? btn('tremove', s, 'Remove from tracker', 'class="sm"') : ''}${btn('tcancel', s, 'Cancel', 'class="sm"')}</div></form>`;
+  const trackHtml = s => {
+    if (!tracks() || !trackable(s, me())) return '';
+    const e = data.entries && data.entries[s.id], retry = btn('tretry', s, 'Try again', 'class="sm"');
+    if (tedit === s.id) return trackForm(s, e && !e.removed ? e : null);
+    if (e && e.removed) return e.error ? `<div class="trk"><p class="err">Taken off the tracker, but still in the spreadsheet: ${esc(e.error)}</p><div class="acts">${retry}</div></div>` : '';
+    if (!e) return `<div class="acts">${btn('tedit', s, 'Add to tracker', 'class="sm"')}</div>`;
+    return `<div class="trk"><p>In the tracker: <b>${km(e.metres, e.kind)} km</b> ${NAMES[e.kind].toLowerCase()} (${e.metres} m${e.kind === 'bike' ? ', counted as half' : ''}${e.seconds ? ', ' + showTime(e.seconds) : ''})</p>
+      ${e.error ? `<p class="err">Not in the spreadsheet yet: ${esc(e.error)}</p>` : ''}<div class="acts">${e.error ? retry : ''}${btn('tedit', s, 'Edit', 'class="sm"')}</div></div>`;
+  };
   const nameOf = id => shortName(data.members, id);
   const openAtt = new Set();   // sessions whose attending list is open, kept open when the list redraws
   const btn = (act, s, text, extra = '') => `<button type="button" ${extra} data-act="${act}" data-id="${s.id}">${text}</button>`;
@@ -220,17 +282,21 @@ export function start(store) {
       <p class="count">${st.text}</p>
       ${names(s)}
       ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? CONFIG.defaultLimit, blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
-        : (canAct ? acts(s) : '') + (adminOn ? tools(s) : '')}</div></li>`; };
+        : (canAct ? acts(s) : '') + trackHtml(s) + (adminOn ? tools(s) : '')}</div></li>`; };
   const wodHtml = day => { const l = wodItems(data.sessions, data.timetable, data.plans, day);
     return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}${w.planId ? planHtml(w.planId, w.label) : ''}${
       w.note ? `<p class="wnote">${esc(w.note)}</p>` : ''}</div>`).join('') : '<p class="none">No workout today</p>'; };
   const render = () => {
     const out = !data, must = !out && data.me.mustChange;
-    $('wholine').hidden = out; $('menubtn').hidden = out || must; $('main').hidden = out || must || menuOpen; $('auth').hidden = !out && !must;
-    $('menu').hidden = out || must || !menuOpen;   // Settings is its own page; the button says Menu to go back
-    $('menubtn').textContent = menuOpen ? 'Menu' : 'Settings'; $('menubtn').setAttribute('aria-expanded', menuOpen);
+    const up = tracks(); if (!up && page === 'tracker') page = 'main';
+    // Three pages: the sessions, Settings and Tracker. The header has a button for each page you are not on; Menu goes back to the sessions.
+    $('wholine').hidden = out; $('menubtn').hidden = out || must; $('trackbtn').hidden = !up; $('auth').hidden = !out && !must;
+    $('main').hidden = out || must || page !== 'main'; $('menu').hidden = out || must || page !== 'settings'; $('tracker').hidden = page !== 'tracker';
+    $('menubtn').textContent = page === 'settings' ? 'Menu' : 'Settings'; $('menubtn').setAttribute('aria-expanded', page === 'settings');
+    $('trackbtn').textContent = page === 'tracker' ? 'Menu' : 'Tracker';
     if (out || must) { $('auth').innerHTML = must ? newPassHtml() : authHtml(); return; }
-    if (menuOpen) $('menu').innerHTML = menuHtml();
+    if (page === 'settings') $('menu').innerHTML = menuHtml();
+    if (page === 'tracker') $('tracker').innerHTML = trackerHtml();
     const day = today(), groups = group(data.sessions, day)[tab];
     $('who').textContent = data.me.name + (data.me.admin ? ' (admin)' : '');
     adminOn = !!data.me.admin;   // admins always see the admin controls
@@ -244,9 +310,16 @@ export function start(store) {
       : `<p class="empty">No ${tab === 'history' ? 'past' : 'upcoming'} sessions.</p>`);
   };
   const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
+  let stale = false;   // something changed while the page couldn't be redrawn; it is, as soon as it can be
+  let loads = 0;   // reloads can overlap; only the newest one draws, so a slow older answer never puts old data back
+  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, !!ttDraft]);   // what's open on the page
   async function refresh() {
-    try { data = await store.load(); } catch (e) { say(e.message); }
-    if (data && data.me.admin) await loadUsers();
+    const n = ++loads, was = opened(); let d = data;
+    try { d = await store.load(); } catch (e) { say(e.message); }
+    if (n !== loads) return;
+    data = d; if (data && data.me.admin) await loadUsers();
+    if (n !== loads) return;
+    if (opened() !== was) { stale = true; return; }   // a form was opened or closed while it loaded: redrawing would wipe it, so it shows once you're done
     render();
   }
   async function send(p) { say(await p); await refresh(); }   // a refused change shows why, then the fresh list
@@ -264,20 +337,32 @@ export function start(store) {
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const label = () => { $('theme').textContent = isDark() ? 'Light mode' : 'Dark mode'; };
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  $('menubtn').onclick = () => { menuOpen = !menuOpen; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; render(); scrollTo(0, 0); };
+  const go = to => { page = page === to ? 'main' : to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; views = {}; render(); scrollTo(0, 0); };
+  $('menubtn').onclick = () => go('settings');
+  $('trackbtn').onclick = () => go('tracker');
   const app = $('app');
-  app.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('att')) d.open ? openAtt.add(d.dataset.id) : openAtt.delete(d.dataset.id); }, true);
   app.addEventListener('click', async e => {
+    // an attending list is opened or closed by its tap, noted at once: the browser says so only later, and a live update redrawing in between would undo it
+    const sum = e.target.closest('details.att > summary');
+    if (sum) { const d = sum.parentElement; d.open ? openAtt.delete(d.dataset.id) : openAtt.add(d.dataset.id); return; }
     if (e.target.dataset.tab) { tab = e.target.dataset.tab; return render(); }
+    if (e.target.dataset.ttab) { ttab = e.target.dataset.ttab; return render(); }
+    const erg = e.target.closest('[data-erg]'); if (erg) { ergOpen = ergOpen === erg.dataset.erg ? null : erg.dataset.erg; return render(); }
     if (e.target.dataset.view) { view = e.target.dataset.view; return render(); }
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const { act, id, m } = b.dataset;
-    if (act === 'logout') { await store.logOut(); data = null; menuOpen = false; view = 'login'; return refresh(); }
+    if (act === 'logout') { await store.logOut(); data = null; page = 'main'; view = 'login'; return refresh(); }
     const account = { approve: () => store.decideRequest(id, true), decline: () => store.decideRequest(id, false),
       mkadmin: () => store.setRole(id, 'admin'), mkmember: () => store.setRole(id, 'member'), uremoveyes: () => store.removeAccount(id) }[act];
     if (account) { b.disabled = true; const err = await account(); uedit = null; await refresh(); return show('u-msg', err); }
     if (act === 'uremove') { uedit = { id }; return render(); }
     if (act === 'ucancel') { uedit = null; return render(); }
+    if (act === 'squad') { sedit = id; uedit = null; return render(); }
+    if (act === 'scancel') { sedit = null; return render(); }
+    if (act === 'tedit') { tedit = id; render(); return $('k-m').focus(); }
+    if (act === 'tcancel') { tedit = null; return render(); }
+    if (act === 'trefresh') { views[ttab] = undefined; return render(); }
+    if (act === 'tremove' || act === 'tretry') { b.disabled = true; tedit = null; return send(act === 'tremove' ? store.removeEntry(id) : store.retryEntry(id)); }
     if (act === 'ttcheck') { ttDraft = structuredClone(data.timetables.find(t => t.month === id)); confirmDel = null; return render(); }
     if (act === 'ttadd') { ttDraft.days = readTtForm(b.closest('form')); ttDraft.days[id].push({ type: 'erg', label: 'Ergo', open: true }); return render(); }
     if (act === 'ttrm') { b.closest('.tte').remove(); return; }
@@ -329,6 +414,23 @@ export function start(store) {
       $('m-msg').className = err ? 'err' : 'ok'; show('m-msg', text);
       return;
     }
+    if (kind === 'track') {   // saved, then put in the spreadsheet; if only the spreadsheet failed, the card says why and offers Try again
+      const id = f.dataset.id, mt = $('k-m').value.trim().replace(/[ ,]/g, ''), seconds = $('k-time') ? parseTime($('k-time').value) : null;
+      if (!/^\d+$/.test(mt)) return show('k-err', 'Enter the distance in metres, such as 6000.');
+      if (Number.isNaN(seconds)) return show('k-err', 'Enter the time like 24:30, or 1:05:30 for over an hour.');
+      const err = await busy(f, () => store.saveEntry(id, $('k-kind').value, Number(mt), seconds));
+      const kept = { metres: $('k-m').value, kind: $('k-kind').value, time: $('k-time') && $('k-time').value };
+      tedit = null; await refresh();
+      if (err && !(data.entries[id] && data.entries[id].error === err)) {   // refused: the form again, as it was, with why
+        tedit = id; render(); $('k-m').value = kept.metres; $('k-kind').value = kept.kind; if ($('k-time')) $('k-time').value = kept.time; show('k-err', err);
+      }
+      return;
+    }
+    if (kind === 'squad') {
+      const err = await busy(f, () => store.setSquad(f.dataset.id, $('s-squad').value, users.find(u => u.id === f.dataset.id)?.results_to || ''));
+      if (!err) { sedit = null; await refresh(); }
+      return show('u-msg', err);
+    }
     if (kind === 'tt') {
       const days = readTtForm(f); Object.values(days).flat().forEach(e => delete e.open);
       const bad = Object.keys(days).find(d => days[d].some(e => !e.label));
@@ -357,6 +459,7 @@ export function start(store) {
     if (e.target.classList.contains('t-type')) {   // pieces for erg, a plan for weights
       const el = e.target.closest('.tte'); el.querySelectorAll('.t-erg').forEach(x => { x.hidden = e.target.value !== 'erg'; }); el.querySelector('.t-wt').hidden = e.target.value !== 'weights';
     }
+    if (e.target.id === 't-erg-month') { ergMonth = e.target.value; ergOpen = null; render(); } if (e.target.id === 't-week') { week = +e.target.value; render(); } if (e.target.id === 't-month') { month = +e.target.value; render(); }
     if (e.target.id === 'f-plan') e.target.dataset.picked = '1';   // the admin chose, so a date change won't override it
   });
   async function readPlanFile(input) {
@@ -392,8 +495,7 @@ export function start(store) {
   });
   /* Live updates: other people's changes redraw the page, but never while someone is typing, choosing a password,
      or has a form, a confirm button or Settings open. Those wait, and show as soon as the person is done. */
-  let stale = false;
-  const occupied = () => !data || data.me.mustChange || menuOpen || !!editing || !!confirmDel || !!uedit
+  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit
     || (app.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
   async function live() { if (occupied()) { stale = true; return; } stale = false; await refresh(); }
   setInterval(() => { if (stale && !occupied()) live(); }, 2000);

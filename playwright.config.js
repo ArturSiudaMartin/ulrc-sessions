@@ -6,7 +6,9 @@ process.loadEnvFile('.env');   // the account tests use the Supabase test projec
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120000,
+  expect: { timeout: 15000 },   // the free test database sometimes stalls for several seconds; checks wait for it (and only take longer when they fail)
   fullyParallel: true,
+  workers: 2,   // more at once trips the test project's limits on logins and new accounts, and is barely faster
   use: { baseURL: 'http://localhost:5174' },
   projects: [
     { name: 'android', use: { ...devices['Pixel 7'] } },

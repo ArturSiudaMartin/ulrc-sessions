@@ -1,4 +1,5 @@
 /* The club's rules and wording, shared by the screens and the data layer. No DOM in here. */
+import { KINDS } from '../supabase/functions/_shared/tracker.js';
 export const CONFIG = { defaultLimit: 20, bikeLimit: 4 };   // bikeLimit: on-bike places per erg session, on top of the rowing limit
 export const TYPES = { erg: 'Erg', weights: 'Weights', run: 'Run' };
 
@@ -233,4 +234,20 @@ export function wodItems(sessions, tt, plans, day) {
   });
   entries.filter(e => !sessions.some(s => s.tt === e.key)).forEach(e => { const v = ttFill(e, plans); add(workout(e.type, e.label, v.blocks, v.planId, v.note)); });
   return out;
+}
+
+// The mileage tracker (the men's squad admins, for now): once an erg or run session has started, people signed up to it
+// can add what they did. The server checks the same things; the spreadsheet rules are in the tracker module.
+export const nowTime = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+export const started = s => s.date < today() || (s.date === today() && s.time <= nowTime());
+export const trackable = (s, member) => !!s && (s.type === 'erg' || s.type === 'run') && s.signups.some(x => x.member === member) && started(s);
+export function trackError(s, member, kind, metres, seconds) {
+  if (!s) return 'That session no longer exists.';
+  if (s.type !== 'erg' && s.type !== 'run') return 'Only erg and run sessions go in the tracker.';
+  if (!s.signups.some(x => x.member === member)) return 'You are not signed up to that session.';
+  if (!started(s)) return 'You can add to the tracker once the session has started.';
+  if (!KINDS[s.type].includes(kind)) return s.type === 'erg' ? 'Choose Erg or Bike.' : 'Choose Run, Erg or Bike.';
+  if (!Number.isInteger(metres) || metres < 1 || metres > 100000) return 'Enter the distance in metres, up to 100000.';
+  if (seconds != null && !(seconds >= 1 && seconds <= 86400)) return 'Enter a time under 24 hours.';
+  return null;
 }

@@ -2,7 +2,7 @@
 import { addDays } from './logic.js';
 
 export const MEMBERS = [
-  { id: 'artur', name: 'Artur', admin: true }, { id: 'daniel', name: 'Daniel Daly', admin: true },
+  { id: 'artur', name: 'Artur', admin: true, squad: 'men', resultsTo: 'https://docs.google.com/spreadsheets/d/example/edit' }, { id: 'daniel', name: 'Daniel Daly', admin: true },
   { id: 'sean', name: 'Sean' }, { id: 'liam', name: 'Liam' }, { id: 'luke', name: 'Luke Fitzgerald' },
   { id: 'glen', name: 'Glen' }, { id: 'adam', name: 'Adam' }, { id: 'eoin', name: 'Eoin' },
   { id: 'rowan', name: 'Rowan' }, { id: 'bill', name: 'Bill' }, { id: 'sq', name: 'SQ' }, { id: 'ian', name: 'Ian' },
@@ -44,3 +44,22 @@ export const SAMPLE_SESSIONS = () => [
 ];
 export const SAMPLE_PLANS = () => [{ id: 'p-ex', name: 'Example plan', exercises: [
   { name: 'Squat', sets: '4', reps: '8' }, { name: 'Bench press', sets: '4', reps: '8' }, { name: 'Bent-over row', sets: '3', reps: '10' }] }];
+
+// What the Tracker page's tabs show without the server (made up, in the shape the rankings function replies with)
+export const SAMPLE_VIEWS = {
+  sheet: { url: 'https://docs.google.com/spreadsheets/d/example/edit#gid=101' },
+  erg: [
+    { title: 'Week 10: 3x18mins', date: '2026-11-11', workout: "3x18mins(22,24,26) 5'r", columns: ['Rank', 'Name', 'Split/500m', 'Rate', 'Note'],
+      rows: [{ cells: ['1', 'Liam', '1:46.3', '24', ''], colour: null }, { cells: ['2', 'Artur', '1:47.7', '24', ''], colour: null },
+        { cells: ['', 'Ian', '1:34.1', 'N/A', 'On Bike'], colour: '#ea9999' }],
+      key: [{ text: 'RP3', colour: '#c9daf8' }] },
+    { title: "Week 10: 8x500m 5'r", date: '2026-11-09', workout: "8x 500m 5'r", columns: ['Rank', 'Name', 'Split/500m'],
+      rows: [{ cells: ['1', 'Artur', '1:30.2'], colour: null }], key: [] },
+    { title: 'October 2k', date: '2026-10-30', workout: '2k Test', columns: ['Rank', 'Name', 'Time'], rows: [{ cells: ['1', 'Liam', '6:12.3'], colour: null }], key: [] }
+  ],
+  miles: {
+    weeks: [{ month: 'November', week: '10', date: '9/11', avg: 86, people: [{ name: 'Eoin', km: 112 }, { name: 'Artur', km: 97 }] },
+      { month: 'November', week: '9', date: '2/11', avg: 66.8, people: [{ name: 'Artur', km: 133.5 }] }],
+    months: [{ month: 'November', people: [{ rank: '1', name: 'Artur', km: 230.5 }, { rank: '2', name: 'Rowan', km: 218 }] }]
+  }
+};
