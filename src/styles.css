@@ -1,129 +1,152 @@
-/* Layout: one narrow column, phone first. Header, workout of the day, admin panel (admin view only), tabs, then sessions grouped by day. */
+/* Layout: one narrow column, phone first. A slim header, then the page: sessions (workout of the day, tabs, a card per session),
+   Tracker or Settings. The three page buttons sit in a bar fixed to the bottom. Soft rounded boxes on a lightly tinted background. */
 :root{
-  --bg:#ffffff; --surface:#f2f6f3; --fg:#0b0f0c; --muted:#56635b; --line:#d8dfda;
+  --bg:#f3f6f4; --surface:#ffffff; --fg:#0f1511; --muted:#56635b; --line:#dde5df;
   --green:#14532D; --on-green:#ffffff; --accent-text:#14532D;
+  --r:14px; --r2:10px;
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --body:"Barlow",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#080b09; --surface:#111713; --fg:#f1f5f2; --muted:#9aa89f; --line:#233028; --accent-text:#8fc7a6; color-scheme:dark}}
+  --bg:#0a0e0c; --surface:#131a16; --fg:#e9efeb; --muted:#9aa89f; --line:#243129; --accent-text:#8fc7a6; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#080b09; --surface:#111713; --fg:#f1f5f2; --muted:#9aa89f; --line:#233028; --accent-text:#8fc7a6; color-scheme:dark}
-body{background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--body);
-  padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-#app,#main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:24px}#main{width:100%}
-button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 16px;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+  --bg:#0a0e0c; --surface:#131a16; --fg:#e9efeb; --muted:#9aa89f; --line:#243129; --accent-text:#8fc7a6; color-scheme:dark}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--body);
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(104px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#app,#main,#menu,#tracker{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:20px}#main,#menu,#tracker{width:100%}
+p,ul,h1,h3,h4{margin:0}ul{list-style:none;padding:0}
+
+/* Controls */
+button{font:inherit;font-weight:500;color:inherit;background:none;border:1px solid var(--line);border-radius:var(--r2);min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
-input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 12px;min-width:0;max-width:100%;box-sizing:border-box}
-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.brand{font:600 36px/1 var(--display);letter-spacing:.08em;margin:0}
-.me{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;min-width:0}
-.me p{margin:0;font-size:14px;color:var(--muted)}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r2);min-height:44px;padding:0 12px;min-width:0;max-width:100%;box-sizing:border-box}
+textarea{padding-block:10px}
+.pri,.tabs button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.sm{padding:0 12px;font-size:14px}
+.quiet{color:var(--muted)}
+.icon{width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--surface)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts.main button{flex:1;white-space:nowrap}   /* Join and Join on bike, Leave and Switch: even halves */
+.acts.end,.addtrk{justify-content:flex-end}
+.addtrk button{border:2px solid var(--accent-text)}   /* Add to mileage tracker: on the right, in green */
+
+/* Header, and the page buttons along the bottom */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font:600 32px/1 var(--display);letter-spacing:.06em}
+.me{display:flex;align-items:center;gap:12px;min-width:0}
+.me p{font-size:14px;line-height:1.3;color:var(--muted);text-align:right;min-width:0;overflow-wrap:anywhere}
 .me b{color:var(--fg);font-weight:600}
-.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.btns button,.sm{min-height:44px;padding:0 12px;font-size:14px}
-.btns button[aria-current="page"]{background:var(--green);border-color:var(--green);color:var(--on-green);opacity:1;cursor:default}   /* the page you're on */
-.side{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.icon{width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.label{font:500 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text);margin:0}
-.wod,.panel{background:var(--surface);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.btns{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:8px;background:var(--surface);border-top:1px solid var(--line);
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.btns button{flex:1;max-width:176px;min-height:52px;padding:0;border:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--muted)}
+.btns button[aria-current="page"]{background:var(--green);color:var(--on-green);opacity:1;cursor:default}   /* the page you're on */
+
+/* Boxes */
+.wod,.panel,.sess{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.label{font:500 13px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text)}
+.lbl{display:block;font:500 12px/1.6 var(--display);letter-spacing:.12em;text-transform:uppercase}
+.mine{color:var(--muted);font-size:15px}
+.warn{font-size:14px;padding:10px 12px;border-radius:var(--r2);background:var(--bg);border-left:3px solid var(--accent-text)}   /* something people should know before they go on */
+.err{color:var(--fg);font-weight:600;font-size:14px}
+.ok{font-size:14px;color:var(--accent-text);font-weight:600}
+.empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.tabs button{border-color:transparent;color:var(--muted)}.tabs button[aria-pressed="true"]{color:var(--on-green)}
+
+/* Workout of the day */
 #wod{display:flex;flex-direction:column;gap:12px}
-#wod .none{margin:0;color:var(--muted)}
-#wod .lbl{color:var(--muted)}
-#wod .wk>.lbl{color:var(--fg);font:700 18px/1.3 var(--display);letter-spacing:.06em}   /* each workout's name, such as GYM 1 */
+#wod .none,#wod .lbl{color:var(--muted)}
+#wod .wk>.lbl{color:var(--fg);font:600 18px/1.3 var(--display);letter-spacing:.05em}   /* each workout's name, such as GYM 1 */
 .wk{display:flex;flex-direction:column;gap:2px}
-.wnote{margin:0;font-size:17px;font-weight:500;overflow-wrap:anywhere}
-.tabs{display:flex;gap:8px}
-.tabs button[aria-pressed="true"],.pri,.btns button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.wnote{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+#admin:not(.panel) button{width:100%}   /* Add session, across the page */
+
+/* Sessions: a heading per day, a card per session */
 #list{display:flex;flex-direction:column;gap:24px}
-.mine{margin:0;color:var(--muted)}
-.warn{margin:0;font-size:14px;padding:8px 12px;border-left:3px solid var(--accent-text);background:var(--surface)}   /* something people should know before they go on */
-section h3{font:500 20px/1.2 var(--display);letter-spacing:.04em;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--fg)}
-ul{list-style:none;margin:0;padding:0}
-.sess{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
-.when{display:flex;flex-direction:column;gap:2px}
-.time{font:600 30px/1 var(--display);font-variant-numeric:tabular-nums}
+#list h3{font:600 20px/1.2 var(--display);letter-spacing:.03em;margin-bottom:10px}
+#list ul:not(.adm):not(.ex){display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;gap:14px}
+.when{display:flex;flex-direction:column;gap:2px;flex:none;min-width:62px}
+.time{font:600 28px/1 var(--display);font-variant-numeric:tabular-nums}
 .per{font-size:13px;color:var(--muted)}
-.what{display:flex;flex-direction:column;gap:4px;min-width:0}
-.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.what h4{font:600 22px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin:0}
-.full{background:var(--green);color:var(--on-green);font-size:13px;font-weight:600;padding:2px 8px;border-radius:2px}
-.what p{margin:0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:0}
+.row h4{font:600 21px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin-right:auto}
+.full{background:var(--green);color:var(--on-green);font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px}
+.what{display:flex;flex-direction:column;gap:8px;min-width:0}
+.what .detail{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.what .note{font-size:14px;color:var(--muted)}
 .count{font-weight:500;font-variant-numeric:tabular-nums}
-.trk{margin-top:8px}.trk p{margin:0 0 6px}
-.blocks{display:flex;flex-direction:column;gap:6px;margin-block:2px}
+.blocks{display:flex;flex-direction:column;gap:6px}
 .bl{display:flex;flex-direction:column;min-width:0}
 .bl b{font-size:17px;font-weight:500;overflow-wrap:anywhere}
 .bl span{font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
-.names{font-size:15px;color:var(--muted);overflow-wrap:anywhere}
-.names b{color:var(--fg);font-weight:600}
-.att summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--fg);font-weight:500;text-decoration:underline;text-underline-offset:3px}
-.att summary .hd,.att[open] summary .sh{display:none}
-.att[open] summary .hd{display:inline}
-.lbl{display:block;font:500 12px/1.6 var(--display);letter-spacing:.14em;text-transform:uppercase}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.what .note{font-size:14px;color:var(--muted);margin-top:8px}
-.adm{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.adm li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted)}
-.adm .sq{flex-basis:100%;margin:4px 0 8px}
-.adm b{color:var(--fg);font-weight:600}
-.lim{display:flex;align-items:center;gap:12px;min-height:44px}
-.lim b{font-size:18px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
-.form{display:flex;flex-direction:column;gap:12px;margin-top:8px}
-.two,.bg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 12px}
-.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
-.blocks-ed,.blist{display:flex;flex-direction:column;gap:8px}
-.blocks-ed{align-items:flex-start}
-.blist{align-self:stretch}
-.blk{display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:4px}
-.blk .f,.blk .bg,.blk .xg{align-self:stretch}
-.xg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
-.f{min-width:0}
-.f>input,.f>select,.f>textarea{width:100%}
-.what .detail{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
-.tt{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:4px}
-.tt>p{margin:0;font-size:14px;color:var(--muted)}
-.tt li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:6px;border-top:1px solid var(--line)}
-.tt li>div{display:flex;flex-direction:column;min-width:0}
-.tt li b{font-weight:600}
-.tt li span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
-[hidden]{display:none!important}
-.f>input[type="file"]{padding:8px 12px;font-size:14px}
-.pgrp{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:0;min-width:0;padding:12px;border:1px solid var(--line);border-radius:4px}
-.pgrp>legend{padding:0 4px}
-.pgrp>.f,.pgrp>.blocks-ed,.pgrp>.mine{align-self:stretch}
-.tt li button{white-space:nowrap;flex:none}
-.tt li em{font-style:normal;font-size:14px;color:var(--muted);white-space:nowrap}
-.adm .acts{margin:0}
-.plan{display:flex;flex-direction:column;gap:2px;margin-block:2px}
-.ex{display:flex;flex-direction:column;gap:2px}
+.plan,.ex{display:flex;flex-direction:column;gap:2px}
 .ex li{display:flex;justify-content:space-between;gap:12px;font-size:15px}
 .ex span{min-width:0}
 .ex b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ex i{display:block;font-style:normal;font-size:13px;color:var(--muted)}
-.what .err,.err{color:var(--fg);font-weight:600;font-size:14px;margin:0}
-.empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0}
-.chk{display:flex;gap:12px;align-items:flex-start;min-height:44px;font-size:15px;cursor:pointer}
-.chk input{min-height:0;width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--green)}
-#auth .form,#menu .form{margin-top:0}
-.ok{margin:0;font-size:14px;color:var(--accent-text);font-weight:600}
-.ul li{align-items:flex-start;flex-wrap:wrap}
+.names{font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.names b{color:var(--fg);font-weight:600}
+.att summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--accent-text);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.att summary .hd,.att[open] summary .sh{display:none}
+.att[open] summary .hd{display:inline}
+.trk{display:flex;flex-direction:column;gap:8px}
+.mng{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;background:var(--bg);border-radius:var(--r2)}   /* what Manage opens */
+.mng button{background:var(--surface)}.mng .pri{background:var(--green)}
+
+/* Lists with buttons beside each line: attending (admins), plans, timetables, users */
+.adm{display:flex;flex-direction:column}
+.adm li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);padding-block:6px}
+.adm li+li{border-top:1px solid var(--line)}
+.adm b{color:var(--fg);font-weight:600}
+.adm .sq{flex-basis:100%;margin:4px 0 8px}
+.ul li{align-items:flex-start}
 .ul li>div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}   /* a long name wraps rather than spilling over the next person */
 .ul li>div span{font-size:14px}
+.uacts{display:grid;grid-template-columns:auto 8.5em 5.6em;gap:8px}.uacts button{width:100%;padding:0 8px}   /* Squad, Make admin/member, Remove: the same places on every row */
+.uacts.conf{display:flex}.uacts.conf button{width:auto;padding:0 12px}
+.out button{width:100%}
+
+/* Forms */
+.form{display:flex;flex-direction:column;gap:12px}
+.two,.bg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 12px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:0}
+.f>input,.f>select,.f>textarea{width:100%}
+.f>input[type="file"]{padding:8px 12px;font-size:14px}
+.lim{display:flex;align-items:center;gap:12px;min-height:44px}
+.lim b{font-size:18px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.chk{display:flex;gap:12px;align-items:flex-start;min-height:44px;font-size:15px;cursor:pointer}
+.chk input{min-height:0;width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--green)}
+.blocks-ed,.blist{display:flex;flex-direction:column;gap:8px}
+.blocks-ed{align-items:flex-start}
+.blist{align-self:stretch}
+.blk,.tt,.pgrp{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--r2)}
+.blk,.pgrp{align-items:flex-start}
+.blk .f,.blk .bg,.blk .xg,.pgrp>.f,.pgrp>.blocks-ed,.pgrp>.mine{align-self:stretch}
+.pgrp{margin:0;min-width:0}.pgrp>legend{padding:0 4px}
+.xg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tt>p{font-size:14px;color:var(--muted)}
+.tt li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:6px;border-top:1px solid var(--line)}
+.tt li>div{display:flex;flex-direction:column;min-width:0}
+.tt li b{font-weight:600}
+.tt li span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.tt li button{white-space:nowrap;flex:none}
+.tt li em{font-style:normal;font-size:14px;color:var(--muted);white-space:nowrap}
 .tte{align-items:stretch}
 .t-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .t-sum>div{display:flex;flex-direction:column;min-width:0}
 .t-sum span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
-.t-sum .acts{margin:0}
 .t-fields{display:flex;flex-direction:column;gap:8px}
-#tview h3{margin:8px 0 0;font-size:16px}
-.erg>button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}.erg>button span{color:var(--muted);font-size:14px}
-.erg>p{margin:8px 0}
-.tbl{overflow-x:auto;margin-top:8px}.tbl table{border-collapse:collapse;width:100%;font-size:14px}
-.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.tbl th{color:var(--muted);font-weight:normal}
+
+/* Tracker */
+a.sheet{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);color:var(--fg);text-decoration:none;font-weight:600}
+#tview h3{font:600 18px/1.2 var(--display);letter-spacing:.03em;margin-top:8px}
+#tview select{width:100%}
+.erg{display:flex;flex-direction:column;gap:8px}
+.erg>button{width:100%;min-height:52px;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}.erg>button span{color:var(--muted);font-size:14px;font-weight:400;text-align:right}
+.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th,.tbl td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.tbl th{color:var(--muted);font-weight:normal}
 .tbl tr.you td{font-weight:bold}
-.key{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;font-size:14px}.key span{padding:2px 8px;border-radius:4px;white-space:pre-line}
-.uacts{display:grid;grid-template-columns:auto 8.5em 5.6em;gap:8px}.uacts button{width:100%;padding:0 8px}   /* Squad, Make admin/member, Remove: the same places on every row */
-.uacts.conf{display:flex}.uacts.conf button{width:auto;padding:0 12px}
-a.sheet{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0 16px;margin-bottom:12px;border:1px solid var(--line);border-radius:4px;color:var(--fg);text-decoration:none;font-weight:600}
-.addtrk{justify-content:flex-end}.addtrk button{border:2px solid var(--accent-text)}   /* Add to mileage tracker: on the right, in green */
+.key{display:flex;flex-wrap:wrap;gap:6px;font-size:14px}.key span{padding:2px 8px;border-radius:6px;white-space:pre-line}

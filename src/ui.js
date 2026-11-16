@@ -8,7 +8,7 @@ import { readTimetable } from './timetable.js';
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
-  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null, aedit = null;   // aedit: the session whose Add someone form is open (admins)   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
+  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null, aedit = null, mopen = null;   // mopen: the session whose Manage options show (admins). aedit: the session whose Add someone form is open (admins)   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -50,10 +50,11 @@ export function start(store) {
     <div class="acts"><button class="pri" type="submit">Save password</button><button type="button" data-act="logout">Log out</button></div></form>`;
 
   /* The menu: your own account. */
-  const menuHtml = () => `${store.changeName ? accountHtml() : ''}${data.me.admin ? `<p class="label">Weights plans</p>
-    <div class="acts">${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}</div>
-    ${editing === 'plan' ? pform(draft) : ''}${editing === 'plans' ? mform(draft) : ''}${plist()}${store.saveTimetable ? ttSection() : ''}${store.users ? usersHtml() : ''}` : ''}
-    ${store.logOut ? '<div class="acts"><button type="button" data-act="logout">Log out</button></div>' : ''}`;
+  const box = h => `<div class="panel">${h}</div>`;   // each part of Settings is its own box
+  const menuHtml = () => `${store.changeName ? box(accountHtml()) : ''}${data.me.admin ? `${box(`<p class="label">Weights plans</p>
+    ${editing === 'plan' ? pform(draft) : editing === 'plans' ? mform(draft) : `<div class="acts">${btn('pnew', { id: '' }, 'Add plan', 'class="pri"')}</div>`}${plist()}`)}
+    ${store.saveTimetable ? box(ttSection()) : ''}${store.users ? box(usersHtml()) : ''}` : ''}
+    ${store.logOut ? '<div class="acts out"><button type="button" data-act="logout">Log out</button></div>' : ''}`;
   const accountHtml = () => `<p class="label">Your account</p>
     <form class="form" data-kind="name" novalidate>${nameFields(data.me.first, data.me.last, 'm')}
       <div class="acts"><button class="sm" type="submit">Save name</button></div></form>
@@ -266,9 +267,9 @@ export function start(store) {
     : `<div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}</div>`;
   const acts = s => {
     const mine = s.signups.find(x => x.member === me()), st = stats(s);
-    if (mine) return `<div class="acts">${btn('leave', s, 'Leave')}${s.type === 'erg' ? btn('bike', s, mine.bike ? 'Switch to rowing' : 'Switch to bike', (mine.bike ? st.full : st.bikeFull) ? 'disabled' : '') : ''}</div>`;
+    if (mine) return `<div class="acts main">${btn('leave', s, 'Leave')}${s.type === 'erg' ? btn('bike', s, mine.bike ? 'Switch to rowing' : 'Switch to bike', (mine.bike ? st.full : st.bikeFull) ? 'disabled' : '') : ''}</div>`;
     if (clash(data.sessions, s, me())) return `<p class="note">You can only be in one ${s.period} session at a time.</p>`;
-    return `<div class="acts">${btn('join', s, 'Join', 'class="pri"' + (st.full ? ' disabled' : ''))}${s.type === 'erg' ? btn('joinbike', s, st.bikeFull ? 'Bikes full' : 'Join on bike', st.bikeFull ? 'disabled' : '') : ''}</div>`;
+    return `<div class="acts main">${btn('join', s, 'Join', 'class="pri"' + (st.full ? ' disabled' : ''))}${s.type === 'erg' ? btn('joinbike', s, st.bikeFull ? 'Bikes full' : 'Join on bike', st.bikeFull ? 'disabled' : '') : ''}</div>`;
   };
   const who = x => { const t = esc(nameOf(x.member)) + (x.bike ? ' (bike)' : ''); return x.member === me() ? `<b>${t}</b>` : t; };
   const names = s => !s.signups.length ? '<p class="names">No one signed up yet</p>'
@@ -282,11 +283,14 @@ export function start(store) {
       ${s.type === 'erg' ? '<label class="chk"><input type="checkbox" id="as-bike"><span>On bike</span></label>' : ''}
       <p class="err" id="as-err" role="alert" hidden></p>
       <div class="acts"><button class="sm pri" type="submit">Add</button>${btn('acancel', s, 'Cancel', 'class="sm"')}</div></form>`; };
-  const tools = s => aedit === s.id ? addForm(s) : `<div class="acts">${btn('aopen', s, 'Add someone', 'class="sm"')}${btn('edit', s, 'Edit session', 'class="sm"')}${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"') : btn('del', s, 'Delete session', 'class="sm"')}</div>`;
+  // Admins: one Manage button on each session opens Add someone, Edit session and Delete session
+  const tools = s => aedit === s.id ? addForm(s) : mopen !== s.id ? `<div class="acts end">${btn('manage', s, 'Manage', 'class="sm quiet"')}</div>`
+    : `<div class="mng">${confirmDel === s.id ? btn('delyes', s, 'Confirm delete', 'class="sm pri"') + btn('delno', s, 'Cancel', 'class="sm"')
+      : btn('aopen', s, 'Add someone', 'class="sm"') + btn('edit', s, 'Edit session', 'class="sm"') + btn('del', s, 'Delete session', 'class="sm"') + btn('mclose', s, 'Close', 'class="sm quiet"')}</div>`;
   const card = (s, canAct) => { const st = stats(s); return `<li class="sess">
-    <div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
-    <div class="what"><div class="row"><h4>${TYPES[s.type]}</h4>${st.full ? '<span class="full">Session full</span>' : ''}${st.bikeFull ? '<span class="full">Bikes full</span>' : ''}</div>
-      ${s.note ? `<p class="detail">${esc(s.note)}</p>` : ''}${blocksHtml(s.blocks)}${s.type === 'weights' ? planHtml(s.planId) : ''}
+    <div class="head"><div class="when"><span class="time">${s.time}</span><span class="per">${s.period === 'morning' ? 'Morning' : 'Evening'}</span></div>
+      <div class="row"><h4>${TYPES[s.type]}</h4>${st.full ? '<span class="full">Session full</span>' : ''}${st.bikeFull ? '<span class="full">Bikes full</span>' : ''}</div></div>
+    <div class="what">${s.note ? `<p class="detail">${esc(s.note)}</p>` : ''}${blocksHtml(s.blocks)}${s.type === 'weights' ? planHtml(s.planId) : ''}
       <p class="count">${st.text}</p>
       ${names(s)}
       ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? CONFIG.defaultLimit, blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
@@ -298,7 +302,7 @@ export function start(store) {
     const out = !data, must = !out && data.me.mustChange;
     const up = tracks(); if (!up && page === 'tracker') page = 'main';
     // Three pages: the sessions (Menu), Tracker and Settings, with a button for each in the header.
-    $('wholine').hidden = out; $('auth').hidden = !out && !must;
+    $('wholine').hidden = out; $('auth').hidden = !out && !must; $('nav').hidden = out || must;
     for (const [id, p] of [['homebtn', 'main'], ['trackbtn', 'tracker'], ['menubtn', 'settings']]) {   // always the three pages (Tracker only for those who have it); the one you're on is green and can't be tapped
       const b = $(id); b.hidden = out || must || (p === 'tracker' && !up); b.disabled = page === p;
       if (page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -311,7 +315,7 @@ export function start(store) {
     $('who').textContent = data.me.name + (data.me.admin ? ' (admin)' : '');
     adminOn = !!data.me.admin;   // admins always see the admin controls
     document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-    $('admin').hidden = !adminOn; $('admin').innerHTML = adminOn ? panel() : '';
+    $('admin').hidden = !adminOn; $('admin').className = editing === 'new' ? 'panel' : ''; $('admin').innerHTML = adminOn ? panel() : '';
     $('wod').innerHTML = wodHtml(day);
     if (!data.sessions.length) { $('list').innerHTML = '<p class="empty">No sessions yet.</p>'; return; }
     const n = data.sessions.filter(s => s.date >= day && s.signups.some(x => x.member === me())).length;
@@ -327,7 +331,7 @@ export function start(store) {
     const n = ++loads, was = opened(); let d = data;
     try { d = await store.load(); } catch (e) { say(e.message); }
     if (n !== loads) return;
-    data = d; if (data && data.me.admin) await loadUsers();
+    data = d; if (data && data.me.admin && page === 'settings') await loadUsers();   // the list of accounts is only read for Settings, not on every live update
     if (n !== loads) return;
     if (opened() !== was) { stale = true; return; }   // a form was opened or closed while it loaded: redrawing would wipe it, so it shows once you're done
     render();
@@ -349,7 +353,8 @@ export function start(store) {
   const MOON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
   const label = () => { const t = isDark() ? 'Light mode' : 'Dark mode'; $('theme').innerHTML = isDark() ? SUN : MOON; $('theme').setAttribute('aria-label', t); $('theme').title = t; };   // the sun switches to light, the moon to dark
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  const go = to => { page = to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; aedit = null; views = {}; render(); scrollTo(0, 0); };
+  const go = to => { page = to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; aedit = null; mopen = null; views = {}; render(); scrollTo(0, 0); 
+    if (to === 'settings' && data.me.admin) loadUsers().then(() => { if (page === 'settings' && !document.activeElement.matches('input, select, textarea')) render(); }); };   // never redrawn under someone typing
   $('homebtn').onclick = () => go('main');
   $('menubtn').onclick = () => go('settings');
   $('trackbtn').onclick = () => go('tracker');
@@ -374,7 +379,8 @@ export function start(store) {
     if (act === 'scancel') { sedit = null; return render(); }
     if (act === 'tedit') { tedit = id; render(); return $('k-m').focus(); }
     if (act === 'tcancel') { tedit = null; return render(); }
-    if (act === 'aopen') { aedit = id; render(); return $('as-m').focus(); }
+    if (act === 'manage' || act === 'mclose') { mopen = act === 'manage' ? id : null; confirmDel = null; return render(); }
+    if (act === 'aopen') { aedit = id; mopen = null; render(); return $('as-m').focus(); }
     if (act === 'acancel') { aedit = null; return render(); }
     if (act === 'trefresh') { views[ttab] = undefined; return render(); }
     if (act === 'tremove' || act === 'tretry') { b.disabled = true; tedit = null; return send(act === 'tremove' ? store.removeEntry(id) : store.retryEntry(id)); }
@@ -404,7 +410,7 @@ export function start(store) {
       delyes: () => { confirmDel = null; if (editing === id) editing = null; return store.deleteSession(id); } }[act];
     if (change) return send(change());
     ({ pnew: () => { editing = 'plan'; draft = { exercises: [{}] }; }, pedit: () => { editing = 'plan'; draft = data.plans.find(p => p.id === id); confirmDel = null; },
-       pdel: () => { confirmDel = 'p' + id; }, new: () => { editing = 'new'; }, edit: () => { editing = id; confirmDel = null; }, cancel: () => { editing = null; },
+       pdel: () => { confirmDel = 'p' + id; }, new: () => { editing = 'new'; }, edit: () => { editing = id; confirmDel = null; mopen = null; }, cancel: () => { editing = null; },
        del: () => { confirmDel = id; }, delno: () => { confirmDel = null; } })[act]();
     render();
   });

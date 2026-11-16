@@ -34,6 +34,6 @@ export const helpers = page => ({
   fillEx: async (blk, o) => { for (const [k, v] of Object.entries(o)) await blk.locator('.x-' + k).fill(v); },
   swap: () => page.evaluate(() => window.ulrcDev.swap()),   // the admin Artur becomes the member Sean, and back
   // Settings is its own page: the button says Settings to open it and Menu to go back to the sessions
-  settings: async () => { if (await page.locator('#menubtn').isEnabled()) await page.click('#menubtn'); await expect(page.locator('#menu')).toBeVisible(); },
+  settings: async () => { if (await page.locator('#menubtn').isEnabled()) await page.click('#menubtn'); await expect(page.locator('#menubtn')).toHaveAttribute('aria-current', 'page'); },   // a member's Settings is empty on test data, so the button says where we are
   home: async () => { if (await page.locator('#homebtn').isEnabled()) await page.click('#homebtn'); await expect(page.locator('#main')).toBeVisible(); }
 });
