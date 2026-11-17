@@ -57,6 +57,9 @@ export const SAMPLE_VIEWS = {
       rows: [{ cells: ['1', 'Artur', '1:30.2'], colour: null }], key: [] },
     { title: 'October 2k', date: '2026-10-30', workout: '2k Test', columns: ['Rank', 'Name', 'Time'], rows: [{ cells: ['1', 'Liam', '6:12.3'], colour: null }], key: [] }
   ],
+  attendance: [{ name: 'Luke FitzGerald', pct: '100%', pieces: '23/23', rank3: '1', pct3: '100%', pieces3: '7/7' },
+    { name: 'Artur', pct: '96%', pieces: '24/25 (trialing for 4)', rank3: '2', pct3: '93%', pieces3: '6.5/7' },
+    { name: 'Liam', pct: '92%', pieces: '23/25', rank3: '8', pct3: '86%', pieces3: '6/7' }, { name: 'Sean', pct: '0%', pieces: '0/2', rank3: '', pct3: '–', pieces3: '–' }],
   miles: {
     weeks: [{ month: 'November', week: '10', date: '9/11', avg: 86, people: [{ name: 'Eoin', km: 112 }, { name: 'Artur', km: 97 }] },
       { month: 'November', week: '9', date: '2/11', avg: 66.8, people: [{ name: 'Artur', km: 133.5 }] }],

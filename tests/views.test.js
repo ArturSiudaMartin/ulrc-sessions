@@ -1,6 +1,6 @@
 // The Tracker tabs: making the erg rankings and the mileage from what the Google Sheets hold.
 import { test, expect } from 'vitest';
-import { ergView, milesView, hex } from '../supabase/functions/_shared/views.js';
+import { ergView, attendanceView, milesView, hex } from '../supabase/functions/_shared/views.js';
 
 const tab = (title, rows) => ({ title, rows: rows.map(r => r.map(c => typeof c === 'string' ? { text: c, colour: null } : c)) });
 const HEAD = ['Rank', 'Name', 'Time/Distace', 'Split/500m', 'Rate', '', '', '', '', '', 'KEY'];   // the key is in column K
@@ -40,4 +40,18 @@ test('mileage: weeks and months with someone in them, newest first, most km firs
     { month: 'October', week: '6', date: '12/10', avg: 79.9, people: [{ name: 'Adam', km: 126 }, { name: 'Artur', km: 118.2 }] }]);
   expect(m.months).toEqual([{ month: 'November', people: [{ rank: '1', name: 'Artur', km: 230.5 }] }, { month: 'October', people: [{ rank: '1', name: 'Adam', km: 340 }] }]);
   expect(JSON.stringify(m)).not.toMatch(/joke/);
+});
+
+test('piece attendance: a row per rower from the Attendance tab, columns found by their heading', () => {
+  const t = tab('Attendance', [['Piece Attendance', '', '', 'Sort by:', 'Last 3 Weeks'],
+    ['Rank', 'Name', '', '% Done', 'Pieces Done', '', '3 Wk Rank', 'Last 3 Weeks %', 'Last 3 Weeks Pieces', '', 'Sessions (synced from Milage Tracker)'],
+    ['2', 'Artur', '', '96%', '24/25 (trialing for 4)', '', '6', '93%', '6.5/7', '', 'Pre Season 2K'],
+    ['31', 'Stevie', '', '12%', '3/25', '', '27', '–', '–'],
+    ['', '', '', '', '', '', '', '', '', '', "Week 11: 2x4x500m 5'r"]]);   // a session name in K only: not a rower
+  expect(attendanceView(t.rows)).toEqual([
+    { name: 'Artur', pct: '96%', pieces: '24/25 (trialing for 4)', rank3: '6', pct3: '93%', pieces3: '6.5/7' },
+    { name: 'Stevie', pct: '12%', pieces: '3/25', rank3: '27', pct3: '–', pieces3: '–' }]);
+  const moved = tab('Attendance', [[''], ['Name', 'Last 3 Weeks %', 'Last 3 Weeks Pieces', '3 Wk Rank', '% Done', 'Pieces Done'], ['Liam', '86%', '6/7', '8', '92%', '23/25']]);
+  expect(attendanceView(moved.rows)[0]).toEqual({ name: 'Liam', pct: '92%', pieces: '23/25', rank3: '8', pct3: '86%', pieces3: '6/7' });
+  expect(attendanceView(undefined)).toEqual([]); expect(attendanceView([[{ text: 'x' }]])).toEqual([]);   // no tab, or no Name heading
 });

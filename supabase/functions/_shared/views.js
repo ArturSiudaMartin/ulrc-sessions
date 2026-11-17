@@ -56,3 +56,16 @@ export function milesView(squad, monthly) {
   }
   return { weeks: weeks.reverse(), months: months.reverse() };
 }
+
+// Piece attendance: the ERG sheet's "Attendance" tab works it out (row 2 the headings, then a row per rower). Columns are found
+// by their heading, so moving them in the sheet is fine. A rower with no pieces in the last 3 weeks has "–" there.
+// rows: [[{ text }]] as for ergView. [{ name, pct, pieces, rank3, pct3, pieces3 }], in the sheet's order; [] without the tab.
+export function attendanceView(rows = []) {
+  const text = (r, c) => c < 0 ? '' : String(rows[r]?.[c]?.text ?? '').trim(), head = (rows[1] ?? []).map((_, c) => text(1, c));
+  const col = h => head.indexOf(h), name = col('Name');
+  if (name < 0) return [];
+  const out = [];
+  for (let r = 2; r < rows.length; r++) if (text(r, name)) out.push({ name: text(r, name), pct: text(r, col('% Done')), pieces: text(r, col('Pieces Done')),
+    rank3: text(r, col('3 Wk Rank')), pct3: text(r, col('Last 3 Weeks %')), pieces3: text(r, col('Last 3 Weeks Pieces')) });
+  return out;
+}

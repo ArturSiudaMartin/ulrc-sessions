@@ -157,6 +157,16 @@ export function start(store) {
       <button type="button" data-erg="${esc(s.title)}" aria-expanded="${ergOpen === s.title}"><b>${esc(s.title)}</b> <span>${dayName(s.date)} ${fmt(s.date)}</span></button>${ergOpen !== s.title ? '' : `
       <p class="mine">${esc(s.workout)}</p>${table(s.columns, s.rows.map(r => row(r.cells, r.cells[1], r.colour, youIn(s.rows.map(x => x.cells[1])))))}${s.key.length ? `<p class="key">${s.key.map(k =>
         `<span${k.colour ? ` style="background:${k.colour};color:#0b0f0c"` : ''}>${esc(k.text)}</span>`).join('')}</p>` : ''}`}</div>`).join(''); };
+  // Your piece attendance, at the top of Erg rankings: the last 3 weeks, as in the ERG sheet's Attendance tab (and the whole season under it)
+  const attHtml = () => { const a = views.attendance; if (a === undefined) loadView('attendance');
+    if (a === undefined || a === 'loading') return '<div class="att3"><p class="mine">Loading your attendance...</p></div>';
+    if (typeof a === 'string') return '';   // the rankings below say why the sheet couldn't be read
+    const you = youIn(a.map(x => x.name)), r = a.find(x => x.name === you);
+    if (!r) return `<div class="att3"><p class="mine">You're not on the Attendance page of the erg spreadsheet yet.</p></div>`;
+    const of = a.filter(x => /\d/.test(x.pct3)).length, none = !/\d/.test(r.pct3);
+    return `<div class="att3" id="t-att"><p class="label">Your pieces, last 3 weeks</p>${none ? '<p class="mine">No pieces in the last 3 weeks.</p>'
+      : `<p class="big"><b>${esc(r.pct3)}</b> <span>${esc(r.pieces3)} pieces</span></p>${r.rank3 ? `<p class="mine">Rank ${esc(r.rank3)} of ${of} in the squad</p>` : ''}`}
+      <p class="mine">Whole season: ${esc(r.pct)} (${esc(r.pieces)})</p></div>`; };
   const milesHtml = m => { const w = m.weeks[week] ?? m.weeks[0], mo = m.months[month] ?? m.months[0];
     return `<h3>Weekly mileage</h3>${!w ? '<p class="mine">No weeks with mileage yet.</p>' : `
       <select id="t-week" aria-label="Week">${m.weeks.map((x, i) => `<option value="${i}"${x === w ? ' selected' : ''}>Week ${esc(x.week)}, from ${esc(x.date)} (${esc(x.month)})</option>`).join('')}</select>
@@ -175,7 +185,7 @@ export function start(store) {
       <button type="button" data-ttab="erg" aria-pressed="${ttab === 'erg'}">Erg rankings</button>
       <button type="button" data-ttab="miles" aria-pressed="${ttab === 'miles'}">Mileage tracker</button></div>
     <div class="panel" id="tview">${v === undefined || v === 'loading' ? '<p class="mine">Loading from the spreadsheet...</p>'
-      : typeof v === 'string' ? `<p class="err">${esc(v)}</p>` : ttab === 'erg' ? ergHtml(v) : milesHtml(v)}
+      : typeof v === 'string' ? `<p class="err">${esc(v)}</p>` : ttab === 'erg' ? attHtml() + ergHtml(v) : milesHtml(v)}
       <div class="acts"><button type="button" class="sm" data-act="trefresh">Refresh</button></div></div>`; };
   // Beside a started erg or run session you're signed up to: what you did, for the squad's mileage spreadsheet
   const ownSheet = () => /docs\.google\.com\/spreadsheets\/d\//.test(data.me.resultsTo);   // their own sheet takes the time too
@@ -382,7 +392,7 @@ export function start(store) {
     if (act === 'manage' || act === 'mclose') { mopen = act === 'manage' ? id : null; confirmDel = null; return render(); }
     if (act === 'aopen') { aedit = id; mopen = null; render(); return $('as-m').focus(); }
     if (act === 'acancel') { aedit = null; return render(); }
-    if (act === 'trefresh') { views[ttab] = undefined; return render(); }
+    if (act === 'trefresh') { views[ttab] = undefined; if (ttab === 'erg') views.attendance = undefined; return render(); }
     if (act === 'tremove' || act === 'tretry') { b.disabled = true; tedit = null; return send(act === 'tremove' ? store.removeEntry(id) : store.retryEntry(id)); }
     if (act === 'ttcheck') { ttDraft = structuredClone(data.timetables.find(t => t.month === id)); confirmDel = null; return render(); }
     if (act === 'ttadd') { ttDraft.days = readTtForm(b.closest('form')); ttDraft.days[id].push({ type: 'erg', label: 'Ergo', open: true }); return render(); }

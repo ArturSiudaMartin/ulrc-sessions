@@ -27,6 +27,10 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(tr).toBeVisible(); await expect(page.locator('#main')).toBeHidden(); await expect(page.locator('#menu')).toBeHidden();
   await expect(tr.locator('[data-ttab]')).toHaveText(['Erg rankings', 'Mileage tracker']);   // two tabs across the top
   await expect(btn('Erg rankings')).toHaveAttribute('aria-pressed', 'true'); await expect(tr).toContainText('Week 10: 3x18mins');
+  // your pieces over the last 3 weeks, from the erg sheet's Attendance page, above the rankings; the season under it
+  const att = tr.locator('#t-att'); await expect(att.locator('.big')).toHaveText('93% 6.5/7 pieces');
+  await expect(att).toContainText('Rank 2 of 3 in the squad'); await expect(att).toContainText('Whole season: 96% (24/25 (trialing for 4))');
+  expect((await att.boundingBox()).y).toBeLessThan((await tr.locator('#t-erg-month').boundingBox()).y);
   await btn('Mileage tracker').click(); await expect(btn('Mileage tracker')).toHaveAttribute('aria-pressed', 'true'); await expect(tr).toContainText('Weekly mileage');
   await btn('Settings').click(); await onPage('Settings'); await expect(tr).toBeHidden();
   await btn('Menu').click(); await onPage('Menu'); await expect(page.locator('#main')).toBeVisible();

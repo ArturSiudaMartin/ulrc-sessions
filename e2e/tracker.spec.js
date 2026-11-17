@@ -48,6 +48,8 @@ test('add to tracker puts the km in the sheet, and changes and removal follow', 
   await page.getByRole('button', { name: 'Mileage tracker' }).click();
   const gid = (await google(MEN, 'GET', '?fields=sheets.properties(title,sheetId)')).sheets.find(s => s.properties.title === tab).properties.sheetId;
   await expect(tr.getByRole('link', { name: 'Spreadsheet' })).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${MEN}/edit#gid=${gid}`, SLOW);   // their own tab
-  await expect(tr.locator('#t-week option:checked')).toHaveText('Week 10, from 9/11 (November)', SLOW);
+  // the newest week is picked; the copy still gets this week's km from Artur's own sheet, so it can be newer than the weeks as copied
+  await expect(tr.locator('#t-week option', { hasText: 'Week 10, from 9/11 (November)' })).toHaveCount(1, SLOW);
+  await expect(tr.locator('#t-week option:checked')).toHaveText(await tr.locator('#t-week option').first().innerText());
   await expect(tr.locator('table').nth(1).locator('tbody tr').first()).toContainText('Artur');
 });

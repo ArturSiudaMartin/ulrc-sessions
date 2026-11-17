@@ -15,6 +15,15 @@ beforeAll(async () => {
 }, 30000);
 afterAll(tidy);
 
+test('piece attendance: the Attendance tab of the erg sheet, a row per rower with the last 3 weeks and the season', async () => {
+  const { attendance } = await read('attendance');   // the copy's figures move with the date, so only their form is checked
+  expect(attendance.length).toBeGreaterThanOrEqual(25);
+  expect(attendance.map(r => r.name)).toEqual(expect.arrayContaining(['Artur', 'Liam', 'Glen', 'SQ']));
+  for (const r of attendance) { expect(r.pct3).toMatch(/^(\d+%|–)$/); expect(r.pct).toMatch(/^\d+%$/); expect(r.pieces).toMatch(/^[\d.]+\/\d+/); }
+  const [a, b] = await Promise.all([read('erg'), read('attendance')]);   // asked together, both come back
+  expect(a.erg.length).toBeGreaterThan(0); expect(b.attendance.length).toBe(attendance.length);
+}, 60000);
+
 test('erg rankings: every session in the sheet, hidden tabs too, newest first, with its table, row colours and key', async () => {
   const { erg } = await read('erg');
   expect(erg.length).toBeGreaterThanOrEqual(28);
@@ -34,13 +43,15 @@ test('erg rankings: every session in the sheet, hidden tabs too, newest first, w
 
 test('mileage: the weeks and months someone has done something in, newest first, without the notes column', async () => {
   const { miles } = await read('miles');
-  expect(miles.weeks[0]).toMatchObject({ month: 'November', week: '10', date: '9/11' });
-  expect(miles.weeks[0].avg).toBeGreaterThan(0);
-  expect(miles.weeks[0].people[0]).toEqual({ name: 'Eoin', km: 112 });
-  expect(miles.weeks.map(w => w.week)).toEqual(['10', '9', '8', '7', '6']);
+  // the copy still gets this week's km from Artur's own sheet, so newer weeks can appear: the weeks as copied are checked by name
+  const wk = miles.weeks.map(w => w.week), w10 = miles.weeks.find(w => w.week === '10');
+  expect(wk).toEqual([...wk].sort((a, b) => b - a)); expect(wk.slice(-5)).toEqual(['10', '9', '8', '7', '6']);
+  expect(w10).toMatchObject({ month: 'November', date: '9/11' }); expect(w10.avg).toBeGreaterThan(0);
+  expect(w10.people[0]).toEqual({ name: 'Eoin', km: 112 });
   expect(JSON.stringify(miles)).not.toMatch(/Note/);
   expect(miles.months.map(m => m.month)).toEqual(['November', 'October']);
-  expect(miles.months[0].people.slice(0, 2)).toEqual([{ rank: '1', name: 'Artur', km: 230.5 }, { rank: '2', name: 'Rowan', km: 218 }]);   // Artur's km come in from his own sheet
+  const nov = miles.months[0].people;   // Artur's km come in from his own sheet, so his November total can grow
+  expect(nov[0]).toMatchObject({ rank: '1', name: 'Artur' }); expect(nov[0].km).toBeGreaterThanOrEqual(230.5); expect(nov).toContainEqual({ rank: '2', name: 'Rowan', km: 218 });
   expect(miles.months[1].people[0]).toEqual({ rank: '1', name: 'Adam Grace', km: 340 });
 }, 30000);
 
