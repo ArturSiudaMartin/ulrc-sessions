@@ -51,8 +51,8 @@ test('new members and admins see the same page and sessions as everyone else, an
     await expect(p.locator('.sess', { hasText: note })).toHaveCount(1);
   }
   for (const p of [old, adm]) { await expect(p.locator('#admin')).toBeVisible(); await expect(btn(p, 'Add session')).toBeVisible(); }
-  await expect(mem.locator('#admin')).toBeHidden(); await expect(btn(mem, 'Edit session')).toHaveCount(0); await expect(btn(mem, 'Delete session')).toHaveCount(0);
-  await expect(btn(adm, 'Edit session')).toHaveCount(await adm.locator('.sess').count());
+  await expect(mem.locator('#admin')).toBeHidden(); await expect(btn(mem, 'Manage')).toHaveCount(0); await expect(btn(mem, 'Delete session')).toHaveCount(0);
+  await expect(btn(adm, 'Manage')).toHaveCount(await adm.locator('.sess').count());
   expect(await mem.locator('#wod').textContent()).toBe(await old.locator('#wod').textContent());
 
   // the same sessions, with the same counts and names, as in the database

@@ -7,7 +7,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   const errs = await open(page);
   const { btn, list, submit, type, on, fillBlock, fillEx, swap, settings, home } = helpers(page);
   const wod = page.locator('#wod'), adm = page.locator('#admin'), plans = page.locator('#menu'), err = page.locator('#f-err'), tt = page.locator('#f-tt');
-  const editFirst = () => btn('Edit session').first().click();
+  const editFirst = async () => { await btn('Manage').first().click(); await btn('Edit session').click(); };   // admins: Manage opens Add someone, Edit session and Delete session
   const sel = () => page.locator('#f-plan option:checked');
   const planOpts = () => page.locator('#f-plan option').allTextContents();
   const pickPlan = async name => page.selectOption('#f-plan', { label: name });
@@ -16,23 +16,24 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(list()).toContainText('No sessions yet.');
   await expect(list()).not.toContainText('Use Admin view');
   await expect(adm).toBeVisible(); await expect(page.locator('#adminbtn')).toHaveCount(0);   // admins always see the admin controls
-  await expect(page.locator('#menubtn')).toHaveText('Settings');
-  await settings(); await expect(page.locator('#menubtn')).toHaveText('Menu'); await expect(page.locator('#main')).toBeHidden();   // Settings is its own page
+  await settings(); await expect(page.locator('#main')).toBeHidden();                 // Settings is its own page
   await home(); await expect(page.locator('#menu')).toBeHidden();
-  // three pages, and the header has a button for each of the other two: Menu goes back to the sessions
-  const nav = () => page.locator('.btns button:visible:not(#theme)'), tr = page.locator('#tracker');
-  await expect(nav()).toHaveText(['Settings', 'Tracker']);
-  await btn('Tracker').click(); await expect(nav()).toHaveText(['Settings', 'Menu']);
+  // three pages, always a button for each: the one you're on is green and can't be tapped
+  const nav = () => page.locator('.btns button:visible'), tr = page.locator('#tracker');
+  const onPage = async name => { await expect(page.locator('.btns [aria-current=page]')).toHaveText(name); await expect(btn(name)).toBeDisabled();
+    await expect(btn(name)).toHaveCSS('background-color', 'rgb(20, 83, 45)'); await expect(page.locator('.btns button:visible:enabled')).toHaveCount((await nav().count()) - 1); };
+  await expect(nav()).toHaveText(['Menu', 'Tracker', 'Settings']); await onPage('Menu');
+  await btn('Tracker').click(); await expect(nav()).toHaveText(['Menu', 'Tracker', 'Settings']); await onPage('Tracker');
   await expect(tr).toBeVisible(); await expect(page.locator('#main')).toBeHidden(); await expect(page.locator('#menu')).toBeHidden();
   await expect(tr.locator('[data-ttab]')).toHaveText(['Erg rankings', 'Mileage tracker']);   // two tabs across the top
   await expect(btn('Erg rankings')).toHaveAttribute('aria-pressed', 'true'); await expect(tr).toContainText('Week 10: 3x18mins');
   await btn('Mileage tracker').click(); await expect(btn('Mileage tracker')).toHaveAttribute('aria-pressed', 'true'); await expect(tr).toContainText('Weekly mileage');
-  await btn('Settings').click(); await expect(nav()).toHaveText(['Menu', 'Tracker']); await expect(tr).toBeHidden();
-  await btn('Menu').click(); await expect(nav()).toHaveText(['Settings', 'Tracker']); await expect(page.locator('#main')).toBeVisible();
+  await btn('Settings').click(); await onPage('Settings'); await expect(tr).toBeHidden();
+  await btn('Menu').click(); await onPage('Menu'); await expect(page.locator('#main')).toBeVisible();
   await btn('Tracker').click(); await btn('Menu').click(); await expect(page.locator('#main')).toBeVisible();
-  await swap(); await expect(nav()).toHaveText(['Settings']); await swap();          // only for admins in the men's squad, for now
+  await swap(); await expect(nav()).toHaveText(['Menu', 'Settings']); await swap();          // only for admins in the men's squad, for now
   await page.evaluate(() => { window.ulrcDev.db.me = 'daniel'; return window.ulrcDev.refresh(); });   // an admin with no squad
-  await expect(nav()).toHaveText(['Settings']); await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });
+  await expect(nav()).toHaveText(['Menu', 'Settings']); await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });
   await expect(btn('Load example sessions')).toHaveCount(0); await expect(btn('Remove example sessions')).toHaveCount(0);
 
   // add a session through the form; the Add session button is gone while the form is open
@@ -47,7 +48,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(btn('Add session')).toBeVisible();                                      // back once it's saved
   // no adding members on their behalf; delete with confirmation
   await expect(btn('Add member')).toHaveCount(0); await expect(page.locator('select[id^="add-"]')).toHaveCount(0);
-  await btn('Delete session').click(); await expect(btn('Confirm delete')).toBeVisible(); await btn('Cancel').click(); await expect(list()).toContainText('06:45');
+  await btn('Manage').click(); await btn('Delete session').click(); await expect(btn('Confirm delete')).toBeVisible(); await btn('Cancel').click(); await expect(list()).toContainText('06:45');
   await btn('Delete session').click(); await btn('Confirm delete').click(); await expect(list()).toContainText('No sessions yet.');
 
   // member view hides admin controls
@@ -55,7 +56,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await expect(list()).toContainText('4 of 4, plus 1 of 4 on bike');
   await expect(btn('Remove')).toHaveCount(0);                                          // names are behind Show attending
   await page.locator('.att summary').first().click(); await expect(btn('Remove').first()).toBeVisible(); await swap();
-  await expect(btn('Edit session')).toHaveCount(0); await expect(btn('Remove')).toHaveCount(0); await expect(btn('Leave')).toBeVisible(); await expect(btn('Join on bike').first()).toBeVisible();
+  await expect(btn('Manage')).toHaveCount(0); await expect(btn('Remove')).toHaveCount(0); await expect(btn('Leave')).toBeVisible(); await expect(btn('Join on bike').first()).toBeVisible();
   await expect(list()).toContainText('You can only be in one morning session at a time.');
   await expect(list()).toContainText('6 x 2k, 5min Rest, Rate 26');                    // members see the example's pieces
 
@@ -105,7 +106,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await type('weights'); await submit(); await expect(wod).not.toContainText('6 x 2k'); await expect(wod).toContainText('4 x 2k');
   await expect(wod.locator('.wk .lbl')).toHaveText(['Weights', 'Run', 'Erg', 'Ergo']);   // every type shows: the weights, the 17:00 run and the ergs
   // member view shows the workout but no admin controls
-  await swap(); await expect(wod).toContainText('4 x 2k'); await expect(btn('Add session')).toHaveCount(0); await expect(btn('Edit session')).toHaveCount(0); await swap();
+  await swap(); await expect(wod).toContainText('4 x 2k'); await expect(btn('Add session')).toHaveCount(0); await expect(btn('Manage')).toHaveCount(0); await swap();
 
   // weights plans, in Settings
   await settings(); await btn('Add plan').click(); await expect(page.locator('.blk')).toHaveCount(1);     // starts with one blank exercise row
@@ -180,11 +181,11 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   // the edit form has no timetable box
   await editFirst(); await expect(tt).toHaveCount(0); await btn('Cancel').click();
   // editing a timetable session keeps it marked as added, at its new time; it can't be moved onto the same session's time
-  await card('Edited before saving').getByRole('button', { name: 'Edit session' }).click(); await page.fill('#f-time', '17:00'); await submit();
+  await card('Edited before saving').getByRole('button', { name: 'Manage' }).click(); await card('Edited before saving').getByRole('button', { name: 'Edit session' }).click(); await page.fill('#f-time', '17:00'); await submit();
   await expect(err).toContainText('already an Erg session at 17:00'); await page.fill('#f-time', '6:20'); await submit();
   await btn('Add session').click(); await on('2026-11-04'); await expect(tt).toContainText('Added at 06:20, 17:00'); await btn('Cancel').click();
   // deleting a timetable session takes it off the list
-  await card('Edited before saving').getByRole('button', { name: 'Delete session' }).click(); await btn('Confirm delete').click();
+  await card('Edited before saving').getByRole('button', { name: 'Manage' }).click(); await card('Edited before saving').getByRole('button', { name: 'Delete session' }).click(); await btn('Confirm delete').click();
   await btn('Add session').click(); await on('2026-11-04'); await expect(tt).toContainText('Added at 17:00'); await expect(use()).toHaveCount(2); await btn('Cancel').click();
 
   // limit: shown with a Change button, no default limit setting; timetable box comes after the note
@@ -196,7 +197,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await on('2026-12-21'); await page.fill('#f-time', '07:00'); await page.fill('#f-limit', '12'); await submit();
   await expect(list()).toContainText('0 of 12');
   await btn('Add session').click(); await on('2026-12-22'); await page.fill('#f-time', '07:00'); await submit(); await expect(list()).toContainText('0 of 20');   // not changed: 20
-  await card('0 of 12').getByRole('button', { name: 'Edit session' }).click(); await expect(page.locator('#f-limit-text')).toHaveText('12'); await expect(tt).toHaveCount(0);
+  await card('0 of 12').getByRole('button', { name: 'Manage' }).click(); await card('0 of 12').getByRole('button', { name: 'Edit session' }).click(); await expect(page.locator('#f-limit-text')).toHaveText('12'); await expect(tt).toHaveCount(0);
   await btn('Change').click(); await page.fill('#f-limit', '0'); await submit(); await expect(err).toContainText('limit'); await btn('Cancel').click();
 
   // the form has no morning/evening choice; the time decides
@@ -224,7 +225,7 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await btn('Add session').click(); await on('2026-11-05'); await use().nth(1).click(); await expect(sel()).toHaveText('Thursday (recommended)'); await expect(page.locator('#f-note')).toHaveValue('');
   await page.fill('#f-time', '18:00'); await submit(); await expect(list()).toContainText('Deadlift');
   // editing keeps the saved plan and only marks the recommended one
-  await page.locator('.sess', { hasText: 'Deadlift' }).filter({ hasText: 'Thursday' }).getByRole('button', { name: 'Edit session' }).click(); await on('2026-11-10');
+  await page.locator('.sess', { hasText: 'Deadlift' }).filter({ hasText: 'Thursday' }).getByRole('button', { name: 'Manage' }).click(); await page.locator('.sess', { hasText: 'Deadlift' }).filter({ hasText: 'Thursday' }).getByRole('button', { name: 'Edit session' }).click(); await on('2026-11-10');
   await expect(sel()).toHaveText('Thursday'); expect(await planOpts()).toContain('Tuesday (recommended)'); await btn('Cancel').click();
   await btn('Add session').click(); await on('2026-12-23'); await page.fill('#f-time', '17.15'); await type('run'); await submit();
   await expect(page.locator('#f-err:not([hidden])')).toHaveCount(0); await expect(page.locator('.time', { hasText: '17:15' })).toHaveCount(1);
@@ -256,7 +257,7 @@ test('members join, switch and leave; the count line and own name', async ({ pag
   const { btn, list, swap } = helpers(page);
   await swap();                                                                         // the member Sean
   await expect(page.locator('#who')).toHaveText('Sean'); await expect(page.locator('#admin')).toBeHidden();
-  await expect(list().getByRole('button', { name: 'Remove' })).toHaveCount(0); await expect(list().getByRole('button', { name: 'Edit session' })).toHaveCount(0);
+  await expect(list().getByRole('button', { name: 'Remove' })).toHaveCount(0); await expect(list().getByRole('button', { name: 'Manage' })).toHaveCount(0);
   await expect(list()).toContainText('You are signed up to 1 upcoming session.');
   await expect(page.locator('.names b')).toHaveText(['Sean']);                         // own name in bold
   const s5 = page.locator('.sess', { hasText: '18:30' });
@@ -283,11 +284,14 @@ test('the tracker box: men\'s squad admins add what they did on a started erg or
     window.ulrcDev.db.sessions.push(S('t1', '2026-11-02', '06:30', 'erg', ['artur', 'sean']), S('t2', '2026-10-31', '09:00', 'run', ['artur']),
       S('t3', '2026-11-02', '11:00', 'erg', ['artur']), S('t4', '2026-11-02', '07:00', 'weights', ['artur']), S('t5', '2026-11-01', '18:00', 'erg', ['sean']));
     return window.ulrcDev.refresh(); });
-  const card = t => page.locator('.sess', { has: page.locator(`[data-id="${t}"]`) }).first(), add = t => card(t).getByRole('button', { name: 'Add to tracker' });
+  const card = t => page.locator('.sess', { has: page.locator(`[data-id="${t}"]`) }).first(), add = t => card(t).getByRole('button', { name: 'Add to mileage tracker' });
   await expect(add('t1')).toBeVisible();                                                // started this morning
-  await expect(add('t3')).toHaveCount(0); await expect(card('t4').getByRole('button', { name: 'Add to tracker' })).toHaveCount(0);   // not started yet; weights
+  await expect(add('t3')).toHaveCount(0); await expect(card('t4').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);   // not started yet; weights
   await page.getByRole('button', { name: 'History', exact: true }).click();
-  await expect(add('t2')).toBeVisible(); await expect(card('t5').getByRole('button', { name: 'Add to tracker' })).toHaveCount(0);   // a past run; one he wasn't at
+  await expect(add('t2')).toBeVisible();
+  const b = await add('t2').boundingBox(), what = await card('t2').locator('.what').boundingBox();   // on the right of the session's box, with a green border
+  expect(b.x + b.width).toBeCloseTo(what.x + what.width, 0); expect(b.x).toBeGreaterThan(what.x + what.width / 3);
+  await expect(add('t2')).toHaveCSS('border-top-color', 'rgb(20, 83, 45)'); await expect(add('t2')).toHaveCSS('border-top-width', '2px'); await expect(card('t5').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);   // a past run; one he wasn't at
   await add('t2').click();
   await expect(page.locator('#k-kind option')).toHaveText(['Run', 'Erg', 'Bike']); await expect(page.locator('#k-kind')).toHaveValue('run');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(page.locator('#k-m')).toHaveCount(0);
@@ -296,22 +300,28 @@ test('the tracker box: men\'s squad admins add what they did on a started erg or
   await add('t1').click();
   await expect(page.locator('#k-kind option')).toHaveText(['Erg', 'Bike']);             // erg sessions: erg or bike
   await expect(page.locator('form.trk')).toContainText('the squad can see');
-  await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#k-err')).toHaveText('Enter the distance in metres, such as 6000.');
-  await page.fill('#k-m', '6000'); await page.fill('#k-time', '24:7'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#k-err')).toHaveText('Enter the distance in km, such as 10 or 2.5.');
+  await page.fill('#k-m', '6000m'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#k-err')).toHaveText('Enter the distance in km, such as 10 or 2.5.');   // km, not metres
+  await page.fill('#k-m', '6'); await page.fill('#k-time', '24:7'); await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#k-err')).toHaveText('Enter the time like 24:30, or 1:05:30 for over an hour.');
-  await page.fill('#k-m', '200000'); await page.fill('#k-time', '24:07'); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('#k-err')).toHaveText('Enter the distance in metres, up to 100000.'); await expect(page.locator('#k-m')).toHaveValue('200000');   // kept as typed
-  await page.fill('#k-m', '6,001'); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card('t1').locator('.trk')).toContainText('In the tracker: 6.1 km erg (6001 m, 24:07)');   // rounded up
+  await page.fill('#k-m', '200'); await page.fill('#k-time', '24:07'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#k-err')).toHaveText('Enter a distance up to 100 km.'); await expect(page.locator('#k-m')).toHaveValue('200');   // kept as typed
+  await page.fill('#k-m', '2,5'); await page.getByRole('button', { name: 'Save', exact: true }).click();   // a comma works as the point
+  await expect(card('t1').locator('.trk p').first()).toHaveText('In the tracker: 2.5 km erg');            // no brackets
+  expect((await page.evaluate(() => window.ulrcDev.db.entries.artur.t1)).metres).toBe(2500);
   await card('t1').getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.locator('#k-m')).toHaveValue('6001'); await expect(page.locator('#k-time')).toHaveValue('24:07');
-  await page.selectOption('#k-kind', 'bike'); await page.fill('#k-m', '12000'); await page.fill('#k-time', ''); await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card('t1').locator('.trk')).toContainText('In the tracker: 6 km bike (12000 m, counted as half)');
+  await expect(page.locator('#k-m')).toHaveValue('2.5'); await expect(page.locator('#k-time')).toHaveValue('24:07');
+  await page.fill('#k-m', '6.01'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card('t1').locator('.trk p').first()).toHaveText('In the tracker: 6.1 km erg');            // rounded up to 0.1
+  await card('t1').getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.selectOption('#k-kind', 'bike'); await page.fill('#k-m', '12'); await page.fill('#k-time', ''); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card('t1').locator('.trk p').first()).toHaveText('In the tracker: 6 km bike');            // bike counts as half
   await card('t1').getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByRole('button', { name: 'Remove from tracker' }).click();
   await expect(add('t1')).toBeVisible();
 
   await swap();                                                                         // the member Sean: no tracker
-  await expect(card('t1').getByRole('button', { name: 'Add to tracker' })).toHaveCount(0);
+  await expect(card('t1').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);
   await swap(); await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'artur').resultsTo = 'Artur'; return window.ulrcDev.refresh(); });
   await add('t1').click(); await expect(page.locator('#k-time')).toHaveCount(0);        // time only for someone with their own sheet
   expect(errs).toEqual([]);
@@ -378,5 +388,31 @@ test('the Tracker tabs: erg sessions newest first that open into their ranking, 
   await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });   // a live update keeps what's picked
   await expect(tr.locator('#t-week option:checked')).toHaveText('Week 9, from 2/11 (November)');
   await btn('Refresh').click(); await expect(tr).toContainText('Squad average');
+  expect(errs).toEqual([]);
+});
+
+test('admins add someone to a session: pick the person (and on bike for erg), with the same rules as joining', async ({ page }) => {
+  const errs = await open(page);
+  const { swap } = helpers(page);
+  await page.evaluate(() => { const S = (id, time, type, who, limit = 20) => ({ id, date: '2026-11-03', time, type, period: time <= '12:00' ? 'morning' : 'evening',
+    ...(type === 'run' ? {} : { limit }), blocks: [], signups: who.map(member => ({ member })) });
+    window.ulrcDev.db.sessions.push(S('a1', '06:30', 'erg', ['liam'], 1), S('a2', '07:30', 'weights', ['glen']));
+    return window.ulrcDev.refresh(); });
+  const card = id => page.locator('.sess', { has: page.locator(`[data-id="${id}"]`) }).first(), manage = id => card(id).getByRole('button', { name: 'Manage' }), add = id => card(id).getByRole('button', { name: 'Add someone' });
+  const addTo = async id => { await manage(id).click(); await add(id).click(); };
+  await addTo('a1'); await expect(add('a1')).toHaveCount(0);
+  const opts = await card('a1').locator('#as-m option').allTextContents();
+  expect(opts).toContain('Sean'); expect(opts).not.toContain('Liam');                 // already on it: not in the list
+  await card('a1').getByRole('button', { name: 'Add', exact: true }).click(); await expect(page.locator('#as-err')).toHaveText('Choose who to add.');
+  await page.selectOption('#as-m', { label: 'Sean' }); await card('a1').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#as-err')).toHaveText('Session full');                  // refused: the form stays, with why
+  await page.check('#as-bike'); await card('a1').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#as-m')).toHaveCount(0); await expect(card('a1').locator('.count')).toHaveText('1 of 1, plus 1 of 4 on bike');
+  await card('a1').getByText('Show attending').click(); await expect(card('a1').locator('.att')).toContainText('Sean');
+  await addTo('a2'); await expect(card('a2').locator('#as-bike')).toHaveCount(0);   // no bikes at weights
+  await page.selectOption('#as-m', { label: 'Sean' }); await card('a2').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#as-err')).toHaveText('Sean is already in a morning session that day.');
+  await card('a2').getByRole('button', { name: 'Cancel' }).click(); await expect(manage('a2')).toBeVisible();
+  await swap(); await expect(page.getByRole('button', { name: 'Manage' })).toHaveCount(0);   // members don't get it
   expect(errs).toEqual([]);
 });

@@ -13,24 +13,17 @@
 <div id="app">
   <header>
     <h1 class="brand">ULRC</h1>
-    <div class="me">
-      <p id="wholine" hidden>Signed in as <b id="who"></b></p>
-      <div class="btns">
-        <button id="theme" type="button"></button>
-        <button id="menubtn" type="button" aria-expanded="false" hidden>Settings</button>
-        <button id="trackbtn" type="button" hidden>Tracker</button>
-      </div>
-    </div>
+    <div class="me"><p id="wholine" hidden>Signed in as <b id="who"></b></p><button id="theme" class="icon" type="button"></button></div>
   </header>
-  <div class="panel" id="menu" hidden></div>
+  <div id="menu" hidden></div>
   <div id="tracker" hidden></div>
-  <div id="auth" hidden></div>
+  <div class="panel" id="auth" hidden></div>
   <div id="main" hidden>
     <div class="wod">
       <p class="label">Workout of the day</p>
       <div id="wod"></div>
     </div>
-    <div class="panel" id="admin" hidden></div>
+    <div id="admin" hidden></div>
     <div class="tabs" role="group" aria-label="Sessions view">
       <button type="button" data-tab="upcoming" aria-pressed="true">Upcoming</button>
       <button type="button" data-tab="history" aria-pressed="false">History</button>
@@ -38,6 +31,11 @@
     <p class="err" id="msg" role="alert" hidden></p>
     <div id="list"></div>
   </div>
+  <nav class="btns" id="nav" aria-label="Pages" hidden>
+    <button id="homebtn" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg><span>Menu</span></button>
+    <button id="trackbtn" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Tracker</span></button>
+    <button id="menubtn" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Settings</span></button>
+  </nav>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>

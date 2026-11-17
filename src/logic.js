@@ -254,7 +254,7 @@ export function trackError(s, member, kind, metres, seconds) {
   if (!s.signups.some(x => x.member === member)) return 'You are not signed up to that session.';
   if (!started(s)) return 'You can add to the tracker once the session has started.';
   if (!KINDS[s.type].includes(kind)) return s.type === 'erg' ? 'Choose Erg or Bike.' : 'Choose Run, Erg or Bike.';
-  if (!Number.isInteger(metres) || metres < 1 || metres > 100000) return 'Enter the distance in metres, up to 100000.';
+  if (!Number.isInteger(metres) || metres < 1 || metres > 100000) return 'Enter a distance up to 100 km.';
   if (seconds != null && !(seconds >= 1 && seconds <= 86400)) return 'Enter a time under 24 hours.';
   return null;
 }
