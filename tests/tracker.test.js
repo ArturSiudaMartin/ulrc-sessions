@@ -49,21 +49,18 @@ test('a note like "Weights" sends it to the other half of the day', () => {
   expect(pickHalf(['Weights', 'Rest'], 0)).toBe(null);
 });
 
-test('adds to what is there, takes off what it wrote before, and colours the cell', () => {
+test('writes over what is there, in the colour of its kind; taken off, the cell empties unless someone changed it since', () => {
   const W = COLOURS.erg, G = COLOURS.bike, O = COLOURS.run, WATER = { red: 0.816, green: 0.878, blue: 0.89 };
   expect(updateCell({ value: '', colour: W }, 0, 5, 'bike')).toEqual({ value: 5, colour: G });           // empty: the kind's colour
   expect(updateCell({ value: 0, colour: W }, 0, 6, 'run')).toEqual({ value: 6, colour: O });
-  expect(updateCell({ value: 10, colour: W }, 0, 6, 'erg')).toEqual({ value: 16, colour: W });          // added to what's there
-  expect(updateCell({ value: 10, colour: WATER }, 0, 6, 'bike')).toEqual({ value: 16, colour: W });     // two kinds: white, not sure
-  expect(updateCell({ value: 10, colour: G }, 0, 5, 'bike')).toEqual({ value: 15, colour: G });         // same kind: stays
-  expect(updateCell({ value: 16, colour: W }, 6, 8.5, 'erg')).toEqual({ value: 18.5, colour: W });      // an edit: the old amount comes off
-  expect(updateCell({ value: 5, colour: G }, 5, 6, 'run')).toEqual({ value: 6, colour: O });            // only this entry: the new kind's colour
-  expect(updateCell({ value: 6, colour: O }, 6, 0, 'run')).toEqual({ value: '', colour: W });           // removed: empty and white
-  expect(updateCell({ value: 16, colour: WATER }, 6, 0, 'bike')).toEqual({ value: 10, colour: WATER }); // removed from a shared cell: the rest stays
-  expect(updateCell({ value: 0.3, colour: W }, 0.1, 0.2, 'erg').value).toBe(0.4);                       // no 0.30000000000000004
-  expect(updateCell({ value: 20.45, colour: W }, 0, 45.3, 'erg', true).value).toBe(66.15);               // minutes.seconds add up in seconds
-  expect(updateCell({ value: 66.15, colour: W }, 45.3, 30.5, 'erg', true).value).toBe(51.35);
-  expect(updateCell({ value: 45.3, colour: W }, 45.3, 0, 'erg', true).value).toBe('');
+  expect(updateCell({ value: 21, colour: WATER }, 0, 6, 'erg')).toEqual({ value: 6, colour: W });       // 21 there: replaced, not 27
+  expect(updateCell({ value: 6, colour: W }, 6, 8.5, 'erg')).toEqual({ value: 8.5, colour: W });        // an edit
+  expect(updateCell({ value: 5, colour: G }, 5, 6, 'run')).toEqual({ value: 6, colour: O });            // the new kind's colour
+  expect(updateCell({ value: 6, colour: O }, 6, 0, 'run')).toEqual({ value: '', colour: W });           // taken off: empty and white
+  expect(updateCell({ value: 10, colour: WATER }, 6, 0, 'bike')).toEqual({ value: 10, colour: WATER }); // someone changed it since: left alone
+  expect(updateCell({ value: 0.30000000000000004, colour: W }, 0, 0.1 + 0.2, 'erg').value).toBe(0.3);   // no 0.30000000000000004
+  expect(updateCell({ value: 85, colour: W }, 0, 30.3, 'erg').value).toBe(30.3);                        // minutes.seconds the same way
+  expect(updateCell({ value: 30.3, colour: W }, 30.3, 0, 'erg').value).toBe('');
 });
 
 test('someone\'s tab is the one named after them: full name, or else first name, in any case', () => {

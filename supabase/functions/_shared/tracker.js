@@ -16,7 +16,6 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 // What goes in the sheet: km rounded up to 0.1, bike counted as half
 export const km = (metres, kind) => Math.ceil(metres / (kind === 'bike' ? 2 : 1) / 100 - 1e-9) / 10;
 export const minutes = seconds => Math.floor(seconds / 60) + seconds % 60 / 100;   // minutes.seconds, as the rowers write it: 45:30 is 45.30
-const secs = v => { const m = Math.floor(v + 1e-9); return m * 60 + Math.round((v - m) * 100); };   // and back: 45.30 is 2730 seconds
 export const half = time => time < '12:00' ? 0 : 1;   // before noon is AM
 
 // "45", "45:30" or "1:05:30" → seconds; null when empty, NaN when it doesn't make sense
@@ -77,13 +76,9 @@ export function pickHalf(cells, h) {
   return null;
 }
 
-// The cell after taking off what this entry wrote before (was) and adding what it is now (now), of this kind.
-// Colour: the kind's colour when only this entry is in the cell; otherwise left alone if it already matches, else white (not sure).
-// mins: the cell is minutes.seconds, so it adds up in seconds (20.45 + 45.30 is 66.15).
-export function updateCell({ value, colour }, was, now, kind, mins = false) {
-  const to = mins ? secs : x => x, back = mins ? s => round(minutes(s)) : x => x;
-  const rest = round(to(amount(value)) - to(was)), total = round(rest + to(now));
-  if (total <= 0) return { value: '', colour: WHITE };
-  if (rest <= 0) return { value: back(total), colour: COLOURS[kind] };
-  return { value: back(total), colour: now > 0 && !same(colour, COLOURS[kind]) ? WHITE : colour };
+// The cell once this entry is written (now): it replaces whatever was there (the app asks first), in the kind's colour.
+// Taken off (now 0): the cell is emptied, unless someone has changed it since and it no longer holds what this entry put there (was).
+export function updateCell({ value, colour }, was, now, kind) {
+  if (now > 0) return { value: round(now), colour: COLOURS[kind] };
+  return round(amount(value) ?? 0) === round(was) ? { value: '', colour: WHITE } : { value, colour };
 }

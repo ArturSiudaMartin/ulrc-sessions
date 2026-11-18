@@ -74,6 +74,8 @@ export function supabaseStore(url, key) {
     async saveEntry(id, kind, metres, seconds) { return await rpc('save_tracker_entry', { p_session: id, p_kind: kind, p_metres: metres, p_seconds: seconds }) || toSheet(id); },
     async removeEntry(id) { return await rpc('remove_tracker_entry', { p_session: id }) || toSheet(id); },
     retryEntry: id => toSheet(id),
+    // km already in that session's cell of the sheet that this entry didn't put there (0 if none, or if the sheet can't be read now)
+    async checkEntry(id) { const r = await fn('tracker', { session: id, check: true }); return typeof r === 'string' ? 0 : r.has || 0; },
     async view(which) { const r = await fn('rankings', { view: which }); return typeof r === 'string' ? r : r.error || r[which]; },   // the Tracker tabs: the data, or why not
 
     subscribe(onChange) {   // live updates: calls onChange soon after anyone changes sessions, sign-ups, plans or timetables

@@ -478,3 +478,28 @@ test('the tracker box: with your own sheet, no time typed means 4 minutes per km
   expect((await entry('p1')).seconds).toBe(null);                                       // the squad's sheet has no time
   expect(errs).toEqual([]);
 });
+
+test('the tracker box: if the sheet already has km for that session, it asks before overwriting', async ({ page }) => {
+  const errs = await open(page, '/?mock');
+  await page.evaluate(() => { const S = (id, time, type, extra) => ({ id, date: '2026-11-03', time, type, period: time <= '12:00' ? 'morning' : 'evening',
+    ...(type === 'run' ? {} : { limit: 20 }), blocks: [], signups: [{ member: 'artur' }], ...extra });
+    window.ulrcDev.db.sessions.push(S('o1', '06:00', 'erg', { blocks: [{ notes: 'Distance: 22k' }] }), S('o2', '18:00', 'run', { note: '10k Club Run' }), S('o3', '19:00', 'erg', { blocks: [{ notes: 'Distance: 16k' }] }));
+    Object.assign(window.ulrcDev.db.sheet, { o1: 21, o2: 5 });                          // already in the sheet for those sessions
+    return window.ulrcDev.refresh(); });
+  const card = id => page.locator('.sess', { has: page.locator(`[data-id="${id}"]`) }).first(), b = (id, name) => card(id).getByRole('button', { name, exact: true });
+  const entry = id => page.evaluate(id => window.ulrcDev.db.entries.artur?.[id], id);
+  await b('o1', 'Add to mileage tracker').click(); await b('o1', '22k').click();
+  await expect(card('o1').locator('#t-over')).toContainText('This session has 21km in it. Overwrite it?');
+  await b('o1', 'Cancel').click(); await expect(b('o1', 'Add to mileage tracker')).toBeVisible(); expect(await entry('o1')).toBeUndefined();   // nothing saved
+  await b('o1', 'Add to mileage tracker').click(); await b('o1', '22k').click(); await b('o1', 'Overwrite').click();
+  await expect(card('o1').locator('.trk p').first()).toHaveText('In the tracker: 22 km erg'); expect((await entry('o1')).metres).toBe(22000);
+  await b('o1', 'Edit').click(); await page.fill('#k-m', '20'); await page.getByRole('button', { name: 'Save', exact: true }).click();   // its own km: no question
+  await expect(card('o1').locator('.trk p').first()).toHaveText('In the tracker: 20 km erg');
+  await b('o2', 'Add to mileage tracker').click(); await b('o2', 'Custom').click(); await page.fill('#k-m', '8'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card('o2').locator('#t-over')).toContainText('This session has 5km in it. Overwrite it?');   // the form asks too
+  await b('o2', 'Overwrite').click(); await expect(card('o2').locator('.trk p').first()).toHaveText('In the tracker: 8 km run');
+  expect((await entry('o2')).seconds).toBe(32 * 60);                                    // the time typed (none) still became 4 min per km
+  await b('o3', 'Add to mileage tracker').click(); await b('o3', '16k').click();        // nothing there: no question
+  await expect(card('o3').locator('.trk p').first()).toHaveText('In the tracker: 16 km erg'); await expect(page.locator('#t-over')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});

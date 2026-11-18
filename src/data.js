@@ -3,7 +3,7 @@
 import * as L from './logic.js';
 
 export function memoryStore({ me, members = [], sessions = [], plans = [], timetables = [], views = {} }) {   // timetables: [{ month: 'YYYY-MM', source, days }]; views: what the Tracker tabs show, { erg, miles }
-  const db = { me, members, sessions, plans, timetables, entries: {} };   // db.me can change, so tests can look as a member. entries: the tracker, { member: { session: entry } } (no spreadsheet here)
+  const db = { me, members, sessions, plans, timetables, entries: {}, sheet: {} };   // sheet: km already in a session's cell, { session: km }, for tests   // db.me can change, so tests can look as a member. entries: the tracker, { member: { session: entry } } (no spreadsheet here)
   const ok = f => async (...a) => f(...a) ?? null;
   return {
     db,   // raw data, for tests that set up a state directly
@@ -21,7 +21,8 @@ export function memoryStore({ me, members = [], sessions = [], plans = [], timet
     saveTimetable: ok((month, source, days) => { db.timetables = db.timetables.filter(t => t.month !== month).concat({ month, source, days }); }),   // saving a month again replaces it
     deleteTimetable: ok(month => { db.timetables = db.timetables.filter(t => t.month !== month); }),
     saveEntry: ok((id, kind, metres, seconds) => L.trackError(db.sessions.find(s => s.id === id), db.me, kind, metres, seconds)
-      || void ((db.entries[db.me] ??= {})[id] = { kind, metres, seconds, error: null })),
+      || void ((db.entries[db.me] ??= {})[id] = { kind, metres, seconds, error: null }, delete db.sheet[id])),   // written over what was there
+    checkEntry: async id => db.sheet[id] ?? 0,
     removeEntry: ok(id => { delete db.entries[db.me]?.[id]; }),
     retryEntry: ok(() => {}),
     view: async which => structuredClone(views[which]) ?? 'The spreadsheet could not be read.'   // the Tracker tabs: the data, or why not
