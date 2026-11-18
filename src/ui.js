@@ -189,10 +189,13 @@ export function start(store) {
       <div class="acts"><button type="button" class="sm" data-act="trefresh">Refresh</button></div></div>`; };
   // Beside an erg or run session you're signed up to (past or to come): what you did, for the squad's mileage spreadsheet
   const ownSheet = () => /docs\.google\.com\/spreadsheets\/d\//.test(data.me.resultsTo);   // their own sheet takes the time too
+  // With no time typed, their own sheet gets 4 minutes per km, on the km the sheet counts (bike as half, so 44k on the bike is 88 minutes like 22k on the erg)
+  const PACE = 240, timeFor = (kind, metres) => ownSheet() ? Math.round(km(metres, kind) * PACE) : null;
   const trackForm = (s, e) => `<form class="form trk" data-kind="track" data-id="${s.id}" novalidate>
     <div class="two"><label class="f">Distance (km)<input id="k-m" inputmode="decimal" value="${e ? e.metres / 1000 : ''}" autocomplete="off"></label>
     <label class="f">On<select id="k-kind">${KINDS[s.type].map(k => opt(k, NAMES[k], e ? e.kind : s.type)).join('')}</select></label></div>
-    ${ownSheet() ? `<label class="f">Time (optional, like 24:30)<input id="k-time" value="${e && e.seconds ? showTime(e.seconds) : ''}" autocomplete="off"></label>` : ''}
+    ${ownSheet() ? `<label class="f">Time (optional, like 24:30)<input id="k-time" value="${e && e.seconds ? showTime(e.seconds) : ''}" autocomplete="off"></label>
+      <p class="mine">Left empty, the time is 4 minutes per km.</p>` : ''}
     <p class="mine">It goes into the squad's mileage spreadsheet, which the squad can see. Bike counts as half.</p>
     <p class="err" id="k-err" hidden></p>
     <div class="acts"><button class="sm pri" type="submit">Save</button>${e ? btn('tremove', s, 'Remove from tracker', 'class="sm"') : ''}${btn('tcancel', s, 'Cancel', 'class="sm"')}</div></form>`;
@@ -393,7 +396,7 @@ export function start(store) {
     if (act === 'tedit') { tedit = id; render(); return $('k-m').focus(); }
     if (act === 'tadd' || act === 'tcustom') { const pick = act === 'tadd' && setDistances(data.sessions.find(s => s.id === id)).length;   // set distances first, if the session has any
       tpick = pick ? id : null; tedit = pick ? null : id; render(); return pick ? app.querySelector(`[data-act=tquick][data-id="${id}"]`).focus() : $('k-m').focus(); }   // the redraw replaced the tapped button
-    if (act === 'tquick') { b.disabled = true; const err = await store.saveEntry(id, b.dataset.kind, Math.round(Number(b.dataset.km) * 1000), null);
+    if (act === 'tquick') { b.disabled = true; const metres = Math.round(Number(b.dataset.km) * 1000), err = await store.saveEntry(id, b.dataset.kind, metres, timeFor(b.dataset.kind, metres));
       tpick = null; await refresh();
       if (err && !(data.entries[id] && data.entries[id].error === err)) { tpick = id; render(); show('k-err', err); }   // refused: the buttons again, with why
       return; }
@@ -464,9 +467,9 @@ export function start(store) {
       // the distance in km, like 10 or 2.5 (a comma works as the point too); kept in metres
       const id = f.dataset.id, kmTyped = $('k-m').value.trim().replace(/\s/g, '').replace(',', '.'), seconds = $('k-time') ? parseTime($('k-time').value) : null;
       if (!/^\d+(\.\d{1,3})?$/.test(kmTyped)) return show('k-err', 'Enter the distance in km, such as 10 or 2.5.');
-      const mt = String(Math.round(Number(kmTyped) * 1000));
+      const mt = String(Math.round(Number(kmTyped) * 1000)), time = seconds ?? timeFor($('k-kind').value, Number(mt));
       if (Number.isNaN(seconds)) return show('k-err', 'Enter the time like 24:30, or 1:05:30 for over an hour.');
-      const err = await busy(f, () => store.saveEntry(id, $('k-kind').value, Number(mt), seconds));
+      const err = await busy(f, () => store.saveEntry(id, $('k-kind').value, Number(mt), time));
       const kept = { metres: $('k-m').value, kind: $('k-kind').value, time: $('k-time') && $('k-time').value };
       tedit = null; await refresh();
       if (err && !(data.entries[id] && data.entries[id].error === err)) {   // refused: the form again, as it was, with why

@@ -346,7 +346,7 @@ test('the tracker box: the set distance of a session in one tap, or Custom for t
   await expect(card('d1').locator('.quick button')).toHaveText(['22k', 'Custom', 'Cancel']); await expect(page.locator('#k-m')).toHaveCount(0);
   await expect(b('d1', '22k')).toBeFocused();
   await b('d1', '22k').click(); await expect(line('d1')).toHaveText('In the tracker: 22 km erg');   // saved in one tap
-  expect(await page.evaluate(() => window.ulrcDev.db.entries.artur.d1)).toMatchObject({ kind: 'erg', metres: 22000, seconds: null });
+  expect(await page.evaluate(() => window.ulrcDev.db.entries.artur.d1)).toMatchObject({ kind: 'erg', metres: 22000, seconds: 88 * 60 });   // the sample Artur has his own sheet: 4 min per km
   await b('d2', 'Add to mileage tracker').click();
   await expect(card('d2').locator('.quick button')).toHaveText(['22k', '44k bike', 'Custom', 'Cancel']);   // UT2: the erg or the bike distance
   await b('d2', '44k bike').click(); await expect(line('d2')).toHaveText('In the tracker: 22 km bike');   // bike counts as half
@@ -449,5 +449,32 @@ test('admins add someone to a session: pick the person (and on bike for erg), wi
   await expect(page.locator('#as-err')).toHaveText('Sean is already in a morning session that day.');
   await card('a2').getByRole('button', { name: 'Cancel' }).click(); await expect(manage('a2')).toBeVisible();
   await swap(); await expect(page.getByRole('button', { name: 'Manage' })).toHaveCount(0);   // members don't get it
+  expect(errs).toEqual([]);
+});
+
+test('the tracker box: with your own sheet, no time typed means 4 minutes per km', async ({ page }) => {
+  const errs = await open(page, '/?mock');
+  await page.evaluate(() => { const S = (id, time, type, extra) => ({ id, date: '2026-11-03', time, type, period: time <= '12:00' ? 'morning' : 'evening',
+    ...(type === 'run' ? {} : { limit: 20 }), blocks: [], signups: [{ member: 'artur' }], ...extra });
+    window.ulrcDev.db.sessions.push(S('p1', '06:00', 'erg', { blocks: [{ notes: 'Distance: 22k' }] }), S('p2', '17:00', 'erg', { blocks: [{ piece: '22k UT2', notes: 'Or 44k on the C2 bike' }] }),
+      S('p3', '18:00', 'run', { note: '10k Club Run' }));
+    window.ulrcDev.db.members.find(m => m.id === 'artur').resultsTo = 'https://docs.google.com/spreadsheets/d/own/edit';   // his own sheet takes the time
+    return window.ulrcDev.refresh(); });
+  const card = id => page.locator('.sess', { has: page.locator(`[data-id="${id}"]`) }).first(), b = (id, name) => card(id).getByRole('button', { name, exact: true });
+  const entry = id => page.evaluate(id => window.ulrcDev.db.entries.artur[id], id);
+  await b('p1', 'Add to mileage tracker').click(); await b('p1', '22k').click(); await expect(b('p1', 'Edit')).toBeVisible();
+  expect(await entry('p1')).toMatchObject({ metres: 22000, seconds: 88 * 60 });         // 22 km at 4 min/km
+  await b('p2', 'Add to mileage tracker').click(); await b('p2', '44k bike').click(); await expect(b('p2', 'Edit')).toBeVisible();
+  expect(await entry('p2')).toMatchObject({ kind: 'bike', metres: 44000, seconds: 88 * 60 });   // on the km the sheet counts: the bike as half
+  await b('p3', 'Add to mileage tracker').click(); await b('p3', 'Custom').click();
+  await expect(page.locator('form.trk')).toContainText('Left empty, the time is 4 minutes per km.');
+  await page.fill('#k-m', '10'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(b('p3', 'Edit')).toBeVisible();
+  expect((await entry('p3')).seconds).toBe(40 * 60);
+  await b('p3', 'Edit').click(); await expect(page.locator('#k-time')).toHaveValue('40:00');
+  await page.fill('#k-time', '45:30'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(b('p3', 'Edit')).toBeVisible();
+  expect((await entry('p3')).seconds).toBe(45 * 60 + 30);                               // a typed time wins
+  await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'artur').resultsTo = ''; delete window.ulrcDev.db.entries.artur.p1; return window.ulrcDev.refresh(); });
+  await b('p1', 'Add to mileage tracker').click(); await b('p1', '22k').click(); await expect(b('p1', 'Edit')).toBeVisible();
+  expect((await entry('p1')).seconds).toBe(null);                                       // the squad's sheet has no time
   expect(errs).toEqual([]);
 });
