@@ -1,6 +1,6 @@
 // Port of reference/tests/check.js. Tests run in order and share state, as the original did.
 import { test, assert, vi, beforeAll } from 'vitest';
-import { stats, group, today, clash, join, leave, toggleBike, parseDate, parseTime, periodOf, cleanBlocks, blockLine, validate, wodItems,
+import { setDistances, trackable, trackError, stats, group, today, clash, join, leave, toggleBike, parseDate, parseTime, periodOf, cleanBlocks, blockLine, validate, wodItems,
   cleanExercises, setsReps, validatePlan, savePlan, deletePlan, planOptions, ttFor, ttHas, ttFill, ttSummary, recommendPlan,
   parseLine, parseRows, parsePlans, pdfLines, saveSession, removeSession, sameTime, shortName, dayOf, splitSR, addDays, dayName, fmt } from '../src/logic.js';
 import { MEMBERS, TIMETABLE_NOV_26 as TIMETABLE, SAMPLE_SESSIONS, SAMPLE_PLANS } from '../src/fixtures.js';
@@ -263,4 +263,21 @@ test('session lists show the first name, and the surname too when someone else h
   assert.equal(shortName(m, 'd'), 'Liam Old');                                                     // but on past sessions he still needs his surname
   assert.equal(shortName(m, 'e'), 'Artur');                                                        // an older account with no surname yet
   assert.equal(shortName(m, 'zz'), '');
+});
+
+test('the tracker: the distances a session sets, for the one-tap buttons', () => {
+  const erg = (blocks, note) => ({ type: 'erg', blocks, note }), d = s => setDistances(s);
+  assert.deepEqual(d(erg(TIMETABLE.days['2026-11-02'][0].blocks)), [{ kind: 'erg', km: 16 }]);                   // "Distance: 16k" in the notes
+  assert.deepEqual(d(erg(TIMETABLE.days['2026-11-03'][0].blocks)), [{ kind: 'erg', km: 22 }, { kind: 'bike', km: 44 }]);   // "22k UT2", "Or 44k on the C2 bike"
+  assert.deepEqual(d(erg([{ n: '6', piece: '2k', rest: '8min', notes: 'Distance: 22.5K' }])), [{ kind: 'erg', km: 22.5 }]);
+  assert.deepEqual(d({ type: 'run', note: '10k Club Run' }), [{ kind: 'run', km: 10 }]);
+  assert.deepEqual(d(erg([{ n: '6', piece: '2k', rest: '5min' }])), []);              // pieces alone don't say the whole distance
+  assert.deepEqual(d(erg([{ piece: '2K Trial' }])), []); assert.deepEqual(d(erg([], 'Bring water')), []); assert.deepEqual(d({ type: 'run' }), []);
+  assert.deepEqual(d(erg([{ notes: 'Distance: 500k' }])), []);                         // over 100 km: not a real distance
+});
+
+test('the tracker: any erg or run session you are signed up to, past or still to come', () => {
+  const s = (date, type = 'erg', who = ['artur']) => ({ id: 'x', date, time: '06:00', type, signups: who.map(member => ({ member })) });
+  for (const date of ['2020-01-01', today(), '2099-12-31']) { assert.equal(trackable(s(date), 'artur'), true); assert.equal(trackError(s(date), 'artur', 'erg', 6000, null), null); }
+  assert.equal(trackable(s(today(), 'weights'), 'artur'), false); assert.equal(trackable(s(today(), 'erg', ['sean']), 'artur'), false);
 });

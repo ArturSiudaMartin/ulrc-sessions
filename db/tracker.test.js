@@ -37,13 +37,13 @@ test('men\'s squad admins add, change and remove an entry on a session that has 
   expect(await mine(A)).toMatchObject([{ removed: false, metres: 7000 }]);
 });
 
-test('refused: other people, other sessions, sessions not started, wrong kinds and distances', async () => {
+test('refused: other people, other sessions, wrong kinds and distances; a session still to come is fine', async () => {
   const no = 'The tracker is only for the men\'s squad admins for now.';
   expect(await save(M, erg, 'erg', 6000)).toBe(no);                                    // a member, even in the men's squad
   expect(await save(W, erg, 'erg', 6000)).toBe(no);                                    // an admin in another squad
   expect(await save(A, weights, 'erg', 6000)).toBe('Only erg and run sessions go in the tracker.');
   expect(await save(A, notIn, 'erg', 6000)).toBe('You are not signed up to that session.');
-  expect(await save(A, later, 'erg', 6000)).toBe('You can add to the tracker once the session has started.');
+  expect(await save(A, later, 'erg', 6000)).toBe(null); expect(await A.rpc('remove_tracker_entry', { p_session: later })).toBe(null);   // tomorrow's session: allowed
   expect(await save(A, erg, 'run', 6000)).toBe('Choose Erg or Bike.');
   expect(await save(A, run_, 'swim', 6000)).toBe('Choose Run, Erg or Bike.');
   for (const m of [0, -5, 100001, null]) expect(await save(A, erg, 'erg', m)).toBe('Enter the distance in metres, up to 100000.');

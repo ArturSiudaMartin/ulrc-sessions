@@ -243,16 +243,22 @@ export function wodItems(sessions, tt, plans, day) {
   return out;
 }
 
-// The mileage tracker (the men's squad admins, for now): once an erg or run session has started, people signed up to it
+// The mileage tracker (the men's squad admins, for now): people signed up to an erg or run session, past or still to come,
 // can add what they did. The server checks the same things; the spreadsheet rules are in the tracker module.
-export const nowTime = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
-export const started = s => s.date < today() || (s.date === today() && s.time <= nowTime());
-export const trackable = (s, member) => !!s && (s.type === 'erg' || s.type === 'run') && s.signups.some(x => x.member === member) && started(s);
+export const trackable = (s, member) => !!s && (s.type === 'erg' || s.type === 'run') && s.signups.some(x => x.member === member);
+// The distances a session sets, for one-tap buttons: the timetable writes them as "Distance: 22k", "22k UT2" and "Or 44k on the C2 bike",
+// and a run's note says something like "10k Club Run". [{ kind, km }], the session's own kind first; [] when it sets none.
+export function setDistances(s) {
+  const text = [s.note || '', ...(s.blocks || []).flatMap(b => [b.piece || '', b.notes || ''])].join('\n'), out = [];
+  const find = re => Number((re.exec(text) || [])[1] || 0), add = (kind, km) => { if (km > 0 && km <= 100) out.push({ kind, km }); };
+  if (s.type === 'run') add('run', find(/(\d+(?:\.\d+)?)\s*k\b/i));
+  else { add('erg', find(/distance:?\s*(\d+(?:\.\d+)?)\s*k\b/i) || find(/(\d+(?:\.\d+)?)\s*k\s+ut2/i)); add('bike', find(/or\s+(\d+(?:\.\d+)?)\s*k\s+on the c2 bike/i)); }
+  return out;
+}
 export function trackError(s, member, kind, metres, seconds) {
   if (!s) return 'That session no longer exists.';
   if (s.type !== 'erg' && s.type !== 'run') return 'Only erg and run sessions go in the tracker.';
   if (!s.signups.some(x => x.member === member)) return 'You are not signed up to that session.';
-  if (!started(s)) return 'You can add to the tracker once the session has started.';
   if (!KINDS[s.type].includes(kind)) return s.type === 'erg' ? 'Choose Erg or Bike.' : 'Choose Run, Erg or Bike.';
   if (!Number.isInteger(metres) || metres < 1 || metres > 100000) return 'Enter a distance up to 100 km.';
   if (seconds != null && !(seconds >= 1 && seconds <= 86400)) return 'Enter a time under 24 hours.';

@@ -280,7 +280,7 @@ test('members join, switch and leave; the count line and own name', async ({ pag
   await btn('History').click(); await expect(list()).toContainText('Liam'); await expect(list().getByRole('button', { name: 'Join' })).toHaveCount(0);   // read-only
   expect(errs).toEqual([]);
 });
-test('the tracker box: men\'s squad admins add what they did on a started erg or run session, and change it', async ({ page }) => {
+test('the tracker box: men\'s squad admins add what they did on an erg or run session they\'re signed up to, and change it', async ({ page }) => {
   const errs = await open(page, '/?mock');                                              // 10:00 on Monday 02/11
   const { swap } = helpers(page);
   await page.evaluate(() => { const S = (id, date, time, type, who) => ({ id, date, time, type, period: time <= '12:00' ? 'morning' : 'evening',
@@ -289,8 +289,9 @@ test('the tracker box: men\'s squad admins add what they did on a started erg or
       S('t3', '2026-11-02', '11:00', 'erg', ['artur']), S('t4', '2026-11-02', '07:00', 'weights', ['artur']), S('t5', '2026-11-01', '18:00', 'erg', ['sean']));
     return window.ulrcDev.refresh(); });
   const card = t => page.locator('.sess', { has: page.locator(`[data-id="${t}"]`) }).first(), add = t => card(t).getByRole('button', { name: 'Add to mileage tracker' });
-  await expect(add('t1')).toBeVisible();                                                // started this morning
-  await expect(add('t3')).toHaveCount(0); await expect(card('t4').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);   // not started yet; weights
+  await expect(add('t1')).toBeVisible();                                                // this morning
+  await expect(add('t3')).toBeVisible();                                                // not started yet: still fine
+  await expect(card('t4').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);   // weights
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(add('t2')).toBeVisible();
   const b = await add('t2').boundingBox(), what = await card('t2').locator('.what').boundingBox();   // on the right of the session's box, with a green border
@@ -328,6 +329,36 @@ test('the tracker box: men\'s squad admins add what they did on a started erg or
   await expect(card('t1').getByRole('button', { name: 'Add to mileage tracker' })).toHaveCount(0);
   await swap(); await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'artur').resultsTo = 'Artur'; return window.ulrcDev.refresh(); });
   await add('t1').click(); await expect(page.locator('#k-time')).toHaveCount(0);        // time only for someone with their own sheet
+  expect(errs).toEqual([]);
+});
+
+test('the tracker box: the set distance of a session in one tap, or Custom for the form', async ({ page }) => {
+  const errs = await open(page, '/?mock');                                              // 10:00 on Monday 02/11
+  await page.evaluate(() => { const S = (id, time, type, extra) => ({ id, date: '2026-11-03', time, type, period: time <= '12:00' ? 'morning' : 'evening',
+    ...(type === 'run' ? {} : { limit: 20 }), blocks: [], signups: [{ member: 'artur' }], ...extra });
+    window.ulrcDev.db.sessions.push(S('d1', '06:00', 'erg', { blocks: [{ n: '3', piece: '18min', notes: 'Threshold. Distance: 22k' }] }),
+      S('d2', '17:00', 'erg', { blocks: [{ piece: '22k UT2', notes: 'Or 44k on the C2 bike' }] }), S('d3', '18:00', 'run', { note: '10k Club Run' }),
+      S('d4', '19:00', 'erg', { blocks: [{ n: '6', piece: '2k' }] }));
+    return window.ulrcDev.refresh(); });                                                // tomorrow's sessions: no need to wait for them
+  const card = id => page.locator('.sess', { has: page.locator(`[data-id="${id}"]`) }).first(), b = (id, name) => card(id).getByRole('button', { name, exact: true });
+  const line = id => card(id).locator('.trk p').first();
+  await b('d1', 'Add to mileage tracker').click();
+  await expect(card('d1').locator('.quick button')).toHaveText(['22k', 'Custom', 'Cancel']); await expect(page.locator('#k-m')).toHaveCount(0);
+  await expect(b('d1', '22k')).toBeFocused();
+  await b('d1', '22k').click(); await expect(line('d1')).toHaveText('In the tracker: 22 km erg');   // saved in one tap
+  expect(await page.evaluate(() => window.ulrcDev.db.entries.artur.d1)).toMatchObject({ kind: 'erg', metres: 22000, seconds: null });
+  await b('d2', 'Add to mileage tracker').click();
+  await expect(card('d2').locator('.quick button')).toHaveText(['22k', '44k bike', 'Custom', 'Cancel']);   // UT2: the erg or the bike distance
+  await b('d2', '44k bike').click(); await expect(line('d2')).toHaveText('In the tracker: 22 km bike');   // bike counts as half
+  await b('d3', 'Add to mileage tracker').click(); await expect(card('d3').locator('.quick button')).toHaveText(['10k', 'Custom', 'Cancel']);
+  await b('d3', 'Custom').click(); await expect(page.locator('#k-m')).toBeFocused(); await expect(page.locator('#k-kind')).toHaveValue('run');   // the form, as before
+  await page.fill('#k-m', '8'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(line('d3')).toHaveText('In the tracker: 8 km run');
+  await b('d4', 'Add to mileage tracker').click(); await expect(page.locator('#k-m')).toBeVisible();   // no set distance: straight to the form
+  await b('d4', 'Cancel').click(); await expect(b('d4', 'Add to mileage tracker')).toBeVisible();
+  await b('d1', 'Edit').click(); await expect(page.locator('#k-m')).toHaveValue('22');  // Edit opens the form with what's saved
+  await b('d1', 'Cancel').click();
+  await b('d2', 'Edit').click(); await b('d2', 'Remove from tracker').click();
+  await b('d2', 'Add to mileage tracker').click(); await b('d2', 'Cancel').click(); await expect(card('d2').locator('.quick')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 

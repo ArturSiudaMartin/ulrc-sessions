@@ -1,5 +1,5 @@
 /* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
-import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN,
+import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN, setDistances,
   cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime, shortName, trackable } from './logic.js';
 import { KINDS, NAMES, km, parseTime, showTime, tabFor } from '../supabase/functions/_shared/tracker.js';
 import { fileRows, pdfPages } from './reader.js';
@@ -8,7 +8,7 @@ import { readTimetable } from './timetable.js';
 export function start(store) {
   let data = null;   // null until loaded, and while signed out
   let tab = 'upcoming', adminOn = false, editing = null, confirmDel = null, draft = null;   // editing is 'new', 'plan' or 'plans' (draft holds them) or a session id
-  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null, aedit = null, mopen = null;   // mopen: the session whose Manage options show (admins). aedit: the session whose Add someone form is open (admins)   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
+  let view = 'login', page = 'main', ttab = 'erg', users = [], uedit = null, sedit = null, tedit = null, aedit = null, mopen = null, tpick = null;   // tpick: the session whose one-tap distances show (Add to mileage tracker). mopen: the session whose Manage options show (admins). aedit: the session whose Add someone form is open (admins)   // tedit: the session whose tracker form is open. page: main, settings or tracker; ttab: the Tracker tab. uedit is { id } while removing someone, sedit their id while setting their squad
   const $ = id => document.getElementById(id), root = document.documentElement, me = () => data.me.id;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -187,7 +187,7 @@ export function start(store) {
     <div class="panel" id="tview">${v === undefined || v === 'loading' ? '<p class="mine">Loading from the spreadsheet...</p>'
       : typeof v === 'string' ? `<p class="err">${esc(v)}</p>` : ttab === 'erg' ? attHtml() + ergHtml(v) : milesHtml(v)}
       <div class="acts"><button type="button" class="sm" data-act="trefresh">Refresh</button></div></div>`; };
-  // Beside a started erg or run session you're signed up to: what you did, for the squad's mileage spreadsheet
+  // Beside an erg or run session you're signed up to (past or to come): what you did, for the squad's mileage spreadsheet
   const ownSheet = () => /docs\.google\.com\/spreadsheets\/d\//.test(data.me.resultsTo);   // their own sheet takes the time too
   const trackForm = (s, e) => `<form class="form trk" data-kind="track" data-id="${s.id}" novalidate>
     <div class="two"><label class="f">Distance (km)<input id="k-m" inputmode="decimal" value="${e ? e.metres / 1000 : ''}" autocomplete="off"></label>
@@ -200,8 +200,11 @@ export function start(store) {
     if (!tracks() || !trackable(s, me())) return '';
     const e = data.entries && data.entries[s.id], retry = btn('tretry', s, 'Try again', 'class="sm"');
     if (tedit === s.id) return trackForm(s, e && !e.removed ? e : null);
+    if (tpick === s.id) return `<div class="trk"><p class="mine">How far did you go?</p><div class="acts quick">${setDistances(s).map(d =>   // the session's set distance in one tap, or Custom for the form
+      `<button type="button" class="sm pri" data-act="tquick" data-id="${s.id}" data-kind="${d.kind}" data-km="${d.km}">${d.km}k${d.kind === s.type ? '' : ' ' + NAMES[d.kind].toLowerCase()}</button>`).join('')}${
+      btn('tcustom', s, 'Custom', 'class="sm"')}${btn('tcancel', s, 'Cancel', 'class="sm"')}</div><p class="err" id="k-err" role="alert" hidden></p></div>`;
     if (e && e.removed) return e.error ? `<div class="trk"><p class="err">Taken off the tracker, but still in the spreadsheet: ${esc(e.error)}</p><div class="acts">${retry}</div></div>` : '';
-    if (!e) return `<div class="acts addtrk">${btn('tedit', s, 'Add to mileage tracker', 'class="sm"')}</div>`;
+    if (!e) return `<div class="acts addtrk">${btn('tadd', s, 'Add to mileage tracker', 'class="sm"')}</div>`;
     return `<div class="trk"><p>In the tracker: <b>${km(e.metres, e.kind)} km</b> ${NAMES[e.kind].toLowerCase()}</p>
       ${e.error ? `<p class="err">Not in the spreadsheet yet: ${esc(e.error)}</p>` : ''}<div class="acts">${e.error ? retry : ''}${btn('tedit', s, 'Edit', 'class="sm"')}</div></div>`;
   };
@@ -336,7 +339,7 @@ export function start(store) {
   const say = t => { $('msg').textContent = t || ''; $('msg').hidden = !t; };
   let stale = false;   // something changed while the page couldn't be redrawn; it is, as soon as it can be
   let loads = 0;   // reloads can overlap; only the newest one draws, so a slow older answer never puts old data back
-  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, aedit, !!ttDraft]);   // what's open on the page
+  const opened = () => JSON.stringify([view, page, editing, confirmDel, uedit, sedit, tedit, tpick, aedit, !!ttDraft]);   // what's open on the page
   async function refresh() {
     const n = ++loads, was = opened(); let d = data;
     try { d = await store.load(); } catch (e) { say(e.message); }
@@ -363,7 +366,7 @@ export function start(store) {
   const MOON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
   const label = () => { const t = isDark() ? 'Light mode' : 'Dark mode'; $('theme').innerHTML = isDark() ? SUN : MOON; $('theme').setAttribute('aria-label', t); $('theme').title = t; };   // the sun switches to light, the moon to dark
   $('theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; label(); };
-  const go = to => { page = to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; aedit = null; mopen = null; views = {}; render(); scrollTo(0, 0); 
+  const go = to => { page = to; if (editing === 'plan' || editing === 'plans') editing = null; ttDraft = null; sedit = null; uedit = null; tedit = null; tpick = null; aedit = null; mopen = null; views = {}; render(); scrollTo(0, 0); 
     if (to === 'settings' && data.me.admin) loadUsers().then(() => { if (page === 'settings' && !document.activeElement.matches('input, select, textarea')) render(); }); };   // never redrawn under someone typing
   $('homebtn').onclick = () => go('main');
   $('menubtn').onclick = () => go('settings');
@@ -388,7 +391,13 @@ export function start(store) {
     if (act === 'squad') { sedit = id; uedit = null; return render(); }
     if (act === 'scancel') { sedit = null; return render(); }
     if (act === 'tedit') { tedit = id; render(); return $('k-m').focus(); }
-    if (act === 'tcancel') { tedit = null; return render(); }
+    if (act === 'tadd' || act === 'tcustom') { const pick = act === 'tadd' && setDistances(data.sessions.find(s => s.id === id)).length;   // set distances first, if the session has any
+      tpick = pick ? id : null; tedit = pick ? null : id; render(); return pick ? app.querySelector(`[data-act=tquick][data-id="${id}"]`).focus() : $('k-m').focus(); }   // the redraw replaced the tapped button
+    if (act === 'tquick') { b.disabled = true; const err = await store.saveEntry(id, b.dataset.kind, Math.round(Number(b.dataset.km) * 1000), null);
+      tpick = null; await refresh();
+      if (err && !(data.entries[id] && data.entries[id].error === err)) { tpick = id; render(); show('k-err', err); }   // refused: the buttons again, with why
+      return; }
+    if (act === 'tcancel') { tedit = null; tpick = null; return render(); }
     if (act === 'manage' || act === 'mclose') { mopen = act === 'manage' ? id : null; confirmDel = null; return render(); }
     if (act === 'aopen') { aedit = id; mopen = null; render(); return $('as-m').focus(); }
     if (act === 'acancel') { aedit = null; return render(); }
@@ -534,7 +543,7 @@ export function start(store) {
   });
   /* Live updates: other people's changes redraw the page, but never while someone is typing, choosing a password,
      or has a form, a confirm button or Settings open. Those wait, and show as soon as the person is done. */
-  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit || !!aedit
+  const occupied = () => !data || data.me.mustChange || page !== 'main' || !!editing || !!confirmDel || !!uedit || !!sedit || !!tedit || !!tpick || !!aedit
     || (app.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
   async function live() { if (occupied()) { stale = true; return; } stale = false; await refresh(); }
   setInterval(() => { if (stale && !occupied()) live(); }, 2000);
