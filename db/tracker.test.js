@@ -2,7 +2,7 @@
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { server, run, ok, keeper, member, tidy, day } from './helpers.js';
 
-let A, W, M, erg, run_, weights, later, notIn;
+let A, W, M, N, erg, run_, weights, later, notIn;
 const session = async (v, who) => {
   const [s] = await ok(server.from('sessions').insert({ row_limit: v.type === 'run' ? null : 20, note: `test ${run} tracker`, ...v }).select('id'));
   if (who) await ok(server.from('signups').insert(who.map(m => ({ session_id: s.id, member: m.id }))));
@@ -10,11 +10,11 @@ const session = async (v, who) => {
 };
 beforeAll(async () => {
   await keeper();
-  [A, W, M] = await Promise.all([member('tra', true), member('trw', true), member('trm')]);
+  [A, W, M, N] = await Promise.all([member('tra', true), member('trw', true), member('trm'), member('trn')]);   // N: a member with no squad
   await ok(server.from('profiles').update({ squad: 'men', results_to: 'Test' }).in('id', [A.id, M.id]));   // W: an admin with no squad
   await ok(server.from('profiles').update({ squad: 'women' }).eq('id', W.id));
   [erg, run_, weights, later, notIn] = await Promise.all([
-    session({ day: day(-1), start_time: '06:00', type: 'erg' }, [A, W, M]), session({ day: day(-2), start_time: '18:00', type: 'run' }, [A]),
+    session({ day: day(-1), start_time: '06:00', type: 'erg' }, [A, W, M, N]), session({ day: day(-2), start_time: '18:00', type: 'run' }, [A]),
     session({ day: day(-1), start_time: '07:00', type: 'weights' }, [A]), session({ day: day(1), start_time: '06:00', type: 'erg' }, [A]),
     session({ day: day(-3), start_time: '06:00', type: 'erg' })]);
 });
@@ -37,9 +37,16 @@ test('men\'s squad admins add, change and remove an entry on a session that has 
   expect(await mine(A)).toMatchObject([{ removed: false, metres: 7000 }]);
 });
 
+test('a member of the men\'s squad (not an admin) can use the tracker too, and sees only their own entries', async () => {
+  expect(await save(M, erg, 'erg', 8000)).toBe(null);
+  expect(await mine(M)).toEqual([{ session_id: erg, kind: 'erg', metres: 8000, seconds: null, removed: false }]);
+  expect((await mine(A)).map(e => e.session_id)).toEqual([erg]);                      // A's own entry only, not M's
+  expect(await M.rpc('remove_tracker_entry', { p_session: erg })).toBe(null); expect(await mine(M)).toEqual([]);
+});
+
 test('refused: other people, other sessions, wrong kinds and distances; a session still to come is fine', async () => {
-  const no = 'The tracker is only for the men\'s squad admins for now.';
-  expect(await save(M, erg, 'erg', 6000)).toBe(no);                                    // a member, even in the men's squad
+  const no = 'The tracker is only for the men\'s squad for now.';
+  expect(await save(N, erg, 'erg', 6000)).toBe(no);                                    // a member with no squad
   expect(await save(W, erg, 'erg', 6000)).toBe(no);                                    // an admin in another squad
   expect(await save(A, weights, 'erg', 6000)).toBe('Only erg and run sessions go in the tracker.');
   expect(await save(A, notIn, 'erg', 6000)).toBe('You are not signed up to that session.');

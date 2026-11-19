@@ -243,7 +243,7 @@ export function wodItems(sessions, tt, plans, day) {
   return out;
 }
 
-// The mileage tracker (the men's squad admins, for now): people signed up to an erg or run session, past or still to come,
+// The mileage tracker (the men's squad, for now): people signed up to an erg or run session, past or still to come,
 // can add what they did. The server checks the same things; the spreadsheet rules are in the tracker module.
 export const trackable = (s, member) => !!s && (s.type === 'erg' || s.type === 'run') && s.signups.some(x => x.member === member);
 // The distances a session sets, for one-tap buttons: the timetable writes them as "Distance: 22k", "22k UT2" and "Or 44k on the C2 bike",

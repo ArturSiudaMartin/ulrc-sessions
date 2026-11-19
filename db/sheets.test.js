@@ -48,7 +48,7 @@ test('writes km into the right cell of the men\'s sheet, over what is there, wit
   expect(await cell(MEN, TAB, 'J7')).toEqual({ value: '', colour: WHITE });
   expect(await cell(MEN, TAB, 'O7')).toEqual({ value: '', colour: WHITE });
   expect(await ok(A.c.from('tracker_entries').select('id'))).toEqual([]);
-}, 60000);
+}, 120000);   // about 20 sheet reads and writes: Google slows the robot down when it reads a lot in a minute
 
 test('adds the week\'s row when the sheet doesn\'t have it yet', async () => {
   const thu = await session('2026-11-12', '06:30', 'erg', A);                          // week 10 (9/11) isn't in the tab

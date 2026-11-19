@@ -77,7 +77,7 @@ Deno.serve(async req => {
   const { data: { user } } = await server.auth.getUser(token);
   if (!user) return reply({ error: 'Please sign in again.' });
   const { data: me } = await server.from('profiles').select('name, first_name, role, squad, results_to, removed_at').eq('id', user.id).maybeSingle();
-  if (!me || me.role !== 'admin' || me.squad !== 'men' || me.removed_at) return reply({ error: 'The tracker is only for the men\'s squad admins for now.' });
+  if (!me || me.squad !== 'men' || me.removed_at) return reply({ error: 'The tracker is only for the men\'s squad for now.' });
   const { session, check } = await req.json().catch(() => ({}));
   if (check) {   // reading never fails the save: if the sheet can't be read here, the save says why
     try {

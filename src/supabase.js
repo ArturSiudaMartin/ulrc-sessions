@@ -76,7 +76,9 @@ export function supabaseStore(url, key) {
     retryEntry: id => toSheet(id),
     // km already in that session's cell of the sheet that this entry didn't put there (0 if none, or if the sheet can't be read now)
     async checkEntry(id) { const r = await fn('tracker', { session: id, check: true }); return typeof r === 'string' ? 0 : r.has || 0; },
-    async view(which) { const r = await fn('rankings', { view: which }); return typeof r === 'string' ? r : r.error || r[which]; },   // the Tracker tabs: the data, or why not
+    async view(which) {   // the Tracker tabs: the data, or why not. Only reads, so a failed ask (the free server now and then) is tried once more
+      let r = await fn('rankings', { view: which }); if (r === NO_CONNECTION) r = await fn('rankings', { view: which });
+      return typeof r === 'string' ? r : r.error || r[which]; },
 
     subscribe(onChange) {   // live updates: calls onChange soon after anyone changes sessions, sign-ups, plans or timetables
       let ch = null, wait;

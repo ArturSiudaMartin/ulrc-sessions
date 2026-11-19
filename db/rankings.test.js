@@ -1,11 +1,13 @@
 // The Tracker page's tabs: the rankings function reads the TEST COPIES of the erg and men's sheets (the test project's TEST_SHEETS),
-// as they were copied on 16/11/2026, and only the men's squad admins can.
+// as they were copied on 16/11/2026, and only the men's squad can (members as well as admins).
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { server, run, ok, keeper, member, tidy } from './helpers.js';
 import { MEN, OWN, REAL_OWN, google, copyTab } from './google.js';
 
 let A, M, W;
-const ask = async (who, view) => { const { data, error } = await who.c.functions.invoke('rankings', { body: { view } }); if (error) throw error; return data; };
+const ask = async (who, view) => { const { data, error } = await who.c.functions.invoke('rankings', { body: { view } });
+  if (error) throw new Error(`rankings ${view}: ${error.context?.status ?? ''} ${await error.context?.text?.().catch(() => '') ?? error.message}`.slice(0, 300));   // the platform's status, if it fails
+  return data; };
 const read = async view => { const r = await ask(A, view); expect(r.error).toBeUndefined(); return r; };   // a refusal shows its reason
 beforeAll(async () => {
   await keeper();
@@ -70,7 +72,9 @@ test('the Spreadsheet button: your own tab in the men\'s sheet, or your own shee
   } finally { await drop(); }
 }, 60000);
 
-test('only the men\'s squad admins can see them', async () => {
-  for (const who of [M, W]) expect(await ask(who, 'erg')).toEqual({ error: 'The tracker is only for the men\'s squad admins for now.' });
+test('the whole men\'s squad can see them, members too; other squads can\'t', async () => {
+  expect((await ask(M, 'erg')).erg.length).toBeGreaterThan(0);                         // M: a member of the men's squad
+  expect((await ask(M, 'attendance')).attendance.length).toBeGreaterThan(0);
+  expect(await ask(W, 'erg')).toEqual({ error: 'The tracker is only for the men\'s squad for now.' });   // W: an admin in the women's squad
   expect(await ask(A, 'other')).toEqual({ error: 'Choose erg or miles.' });
 }, 30000);

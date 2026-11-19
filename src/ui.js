@@ -138,8 +138,8 @@ export function start(store) {
     }
     input.value = '';
   }
-  /* The men's squad (admins only, for now): erg rankings and the mileage tracker, from the squad's Google Sheets. */
-  const tracks = () => !!data && !data.me.mustChange && data.me.admin && data.me.squad === 'men';
+  /* The men's squad: erg rankings and the mileage tracker, from the squad's Google Sheets. */
+  const tracks = () => !!data && !data.me.mustChange && data.me.squad === 'men';   // everyone in the men's squad
   // Each tab is read from the sheets when it is first opened on a visit to the page (Refresh reads it again).
   // views: { erg, miles } the data, a reason it couldn't be read, or 'loading'. ergOpen: the session whose table shows; week, month: the ones picked.
   let views = {}, ergOpen = null, ergMonth = '', week = 0, month = 0;   // ergMonth: 'YYYY-MM' picked (the newest when empty)

@@ -15,7 +15,7 @@ test('add to tracker puts the km in the sheet, and changes and removal follow', 
   const t = info.project.name[0], tab = `Test ${run} ${t}trk`;   // their tab is named after them
   await keeper();
   dropTab = await copyTab(tab);
-  const A = await member(t + 'trk', true);
+  const A = await member(t + 'trk');                                                   // a member of the squad, not an admin
   await ok(server.from('profiles').update({ squad: 'men' }).eq('id', A.id));
   const [s] = await ok(server.from('sessions').insert({ day: '2026-11-03', start_time: '06:00', type: 'erg', row_limit: 20, note: `test ${run} ${t} tracker` }).select('id'));
   await ok(server.from('signups').insert({ session_id: s.id, member: A.id }));

@@ -42,7 +42,7 @@ Deno.serve(async req => {
   const { data: { user } } = await server.auth.getUser(token);
   if (!user) return reply({ error: 'Please sign in again.' });
   const { data: me } = await server.from('profiles').select('name, first_name, results_to, role, squad, removed_at').eq('id', user.id).maybeSingle();
-  if (!me || me.role !== 'admin' || me.squad !== 'men' || me.removed_at) return reply({ error: 'The tracker is only for the men\'s squad admins for now.' });
+  if (!me || me.squad !== 'men' || me.removed_at) return reply({ error: 'The tracker is only for the men\'s squad for now.' });
   const { view } = await req.json().catch(() => ({}));
   if (!['erg', 'attendance', 'miles', 'sheet'].includes(view)) return reply({ error: 'Choose erg or miles.' });
   const doc = (id: string) => `https://docs.google.com/spreadsheets/d/${id}/edit`;

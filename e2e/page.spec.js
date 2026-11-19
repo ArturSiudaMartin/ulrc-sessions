@@ -479,6 +479,26 @@ test('the tracker box: with your own sheet, no time typed means 4 minutes per km
   expect(errs).toEqual([]);
 });
 
+test('the whole men\'s squad has the tracker, members as well as admins; no one else does', async ({ page }) => {
+  const errs = await open(page, '/?mock');
+  const { swap } = helpers(page);
+  await page.evaluate(() => { window.ulrcDev.db.sessions.push({ id: 'm1', date: '2026-11-02', time: '06:30', period: 'morning', type: 'erg', limit: 20, blocks: [],
+    signups: [{ member: 'sean' }] }); return window.ulrcDev.refresh(); });
+  const add = () => page.locator('.sess', { has: page.locator('[data-id="m1"]') }).first().getByRole('button', { name: 'Add to mileage tracker' });
+  await swap();                                                                         // the member Sean, in no squad: nothing
+  await expect(page.locator('#trackbtn')).toBeHidden(); await expect(add()).toHaveCount(0);
+  await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'sean').squad = 'men'; return window.ulrcDev.refresh(); });   // put in the men's squad
+  await expect(page.locator('#trackbtn')).toBeVisible(); await expect(add()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Manage' })).toHaveCount(0); await expect(page.locator('#admin')).toBeHidden();   // still a member: no admin controls
+  await add().click(); await page.fill('#k-m', '6'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.sess', { has: page.locator('[data-id="m1"]') }).first().locator('.trk p').first()).toHaveText('In the tracker: 6 km erg');
+  expect(await page.evaluate(() => window.ulrcDev.db.entries.sean.m1.metres)).toBe(6000);
+  await page.click('#trackbtn'); await expect(page.locator('#tracker')).toContainText('Week 10: 3x18mins');   // the Tracker page too
+  await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'sean').squad = 'women'; return window.ulrcDev.refresh(); });   // another squad: gone
+  await expect(page.locator('#trackbtn')).toBeHidden(); await expect(page.locator('#main')).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
 test('the tracker box: if the sheet already has km for that session, it asks before overwriting', async ({ page }) => {
   const errs = await open(page, '/?mock');
   await page.evaluate(() => { const S = (id, time, type, extra) => ({ id, date: '2026-11-03', time, type, period: time <= '12:00' ? 'morning' : 'evening',
