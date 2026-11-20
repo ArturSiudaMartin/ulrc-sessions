@@ -75,12 +75,13 @@ test('the Spreadsheet button: your own tab in the men\'s sheet, or your own shee
   } finally { await drop(); }
 }, 60000);
 
-test('only the sessions you took part in: another rower gets theirs, and someone in none gets none', async () => {
+test('only the sessions you took part in: another rower gets theirs; admins get them all', async () => {
   await ok(server.from('profiles').update({ results_to: 'Cian Hynes' }).eq('id', M.id));
   try {
     expect((await ask(M, 'erg')).erg.map(s => s.title).sort()).toEqual(['Week 7: 3x18mins', 'Week 7: 5x5mins', "Week 7: 8x1'on7'r", "Week 9: 8x500m 5'r"]);
   } finally { await ok(server.from('profiles').update({ results_to: null }).eq('id', M.id)); }
-  expect(await ask(A, 'erg')).toEqual({ erg: [] });                                     // A's name isn't in the erg sheet
+  const all = (await ask(A, 'erg')).erg;                                                // A: an admin, whose name isn't in the erg sheet, still gets every session
+  expect(all.length).toBeGreaterThanOrEqual(28); expect(all.some(x => x.title === 'Week 4: 3x1250m')).toBe(true);
 }, 30000);
 
 test('the whole men\'s squad can see them, members too; other squads can\'t', async () => {

@@ -27,6 +27,6 @@ export function memoryStore({ me, members = [], sessions = [], plans = [], timet
     removeEntry: ok(id => { delete db.entries[db.me]?.[id]; }),
     retryEntry: ok(() => {}),
     view: async which => { const v = structuredClone(views[which]) ?? 'The spreadsheet could not be read.', m = db.members.find(x => x.id === db.me);   // the Tracker tabs: the data, or why not
-      return which === 'erg' && Array.isArray(v) ? tookPart(v, m.name, m.first, m.resultsTo) : v; }   // your own sessions only, as the server sends
+      return which === 'erg' && Array.isArray(v) && !m.admin ? tookPart(v, m.name, m.first, m.resultsTo) : v; }   // your own sessions only (an admin: all), as the server sends
   };
 }

@@ -393,7 +393,7 @@ test('the Tracker tabs: erg sessions newest first that open into their ranking, 
   const { btn } = helpers(page), tr = page.locator('#tracker');
   await btn('Tracker').click();
   const sessions = tr.locator('[data-erg]');
-  await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026']);       // only the sessions Artur did: not October's 2k
+  await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026', 'October 2026']);   // Artur is an admin: every session, October's 2k too
   await expect(tr.locator('#t-erg-month option:checked')).toHaveText('November 2026');
   await expect(sessions).toHaveCount(2); await expect(sessions.first()).toContainText('Week 10: 3x18mins'); await expect(sessions.first()).toContainText('Wednesday 11/11/2026');
   await expect(tr.locator('table')).toHaveCount(0);                                   // closed until tapped
@@ -406,7 +406,7 @@ test('the Tracker tabs: erg sessions newest first that open into their ranking, 
   await sessions.nth(1).click(); await expect(tr.locator('table')).toHaveCount(1); await expect(tr.locator('tbody tr')).toHaveCount(1);   // one open at a time
   await sessions.nth(1).click(); await expect(tr.locator('table')).toHaveCount(0);
   await page.evaluate(() => { const d = window.ulrcDev.db; d.members.find(m => m.id === 'liam').squad = 'men'; d.me = 'liam'; return window.ulrcDev.refresh(); });
-  await page.click('#homebtn'); await btn('Tracker').click(); await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026', 'October 2026']);   // Liam: his own, by month, newest first
+  await page.click('#homebtn'); await btn('Tracker').click(); await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026', 'October 2026']);   // Liam, a member: his own, by month, newest first
   await expect(sessions).toHaveText([/Week 10: 3x18mins/]);                             // not the 8x500m, which only Artur did
   await page.selectOption('#t-erg-month', { label: 'October 2026' });
   await expect(sessions).toHaveText([/October 2k/]); await sessions.first().click(); await expect(tr.locator('tbody tr')).toHaveText(['1Liam6:12.3']);

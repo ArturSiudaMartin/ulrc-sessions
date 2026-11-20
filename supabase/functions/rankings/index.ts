@@ -1,6 +1,6 @@
 // { view: 'erg' | 'attendance' | 'miles' | 'sheet' }: the Tracker page's tabs, read from the squad's Google Sheets (only read, never changed).
 // sheet: { url }, the link to the member's own tab in the men's sheet (or to their own sheet, when that is where their mileage goes).
-// erg: the ranking of each session in the ERG sheet the member has a result in (all its tabs, hidden ones too), newest first. attendance: its Attendance tab, read with them. miles: the weekly squad mileage and the monthly rankings.
+// erg: the ranking of each session in the ERG sheet the member has a result in (an admin: every session; all its tabs, hidden ones too), newest first. attendance: its Attendance tab, read with them. miles: the weekly squad mileage and the monthly rankings.
 // Replies { erg } / { attendance } / { miles } / { sheet }, or { error }. Each answer is kept for a minute, as Google lets the robot read only about 60 times a minute.
 import { server, reply, preflight } from '../_shared/server.ts';
 import { sheets } from '../_shared/google.ts';
@@ -56,7 +56,7 @@ Deno.serve(async req => {
     const from = view === 'attendance' ? 'erg' : view as 'erg' | 'miles';   // attendance comes with the erg read
     if (!kept[from] || Date.now() - kept[from].at > 60e3) { const body = read[from](); kept[from] = { at: Date.now(), body }; body.catch(() => { if (kept[from]?.body === body) delete kept[from]; }); }   // a failed read is tried again next time
     const body = await kept[from].body;
-    return reply({ [view]: view === 'erg' ? tookPart(body.erg, me.name, me.first_name, me.results_to) : from === 'erg' ? body[view] : body });
+    return reply({ [view]: view === 'erg' && me.role !== 'admin' ? tookPart(body.erg, me.name, me.first_name, me.results_to) : from === 'erg' ? body[view] : body });
   } catch (err) {
     return reply({ error: (err as Error).message || 'The spreadsheet could not be read.' });
   }
