@@ -1,4 +1,5 @@
 // The Tracker page's two tabs, made from the squad's Google Sheets (plain JS, so the server function and the tests share it).
+import { tabFor } from './tracker.js';
 
 // Erg rankings: one tab per session. A1 the date (d/m/yyyy), B1 the workout, row 2 the headings (Rank, Name, Split/500m...),
 // then a row per rower; a row's colour (on its name) means something, explained by the KEY in column K.
@@ -26,6 +27,9 @@ export function ergView(tabs) {
   });
   return out.sort((a, b) => b.date.localeCompare(a.date) || b.order - a.order).map(({ order, ...s }) => s);
 }
+
+// Only the sessions a rower took part in (their nickname, full name or first name has a result there), so no one gets the others' pieces
+export const tookPart = (erg, name, first, resultsTo) => erg.filter(s => tabFor(s.rows.map(r => r.cells[1]), name, first, resultsTo));
 
 // A sheet colour as #rrggbb, or null for white or none
 export function hex(c) {

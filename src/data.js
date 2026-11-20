@@ -1,6 +1,7 @@
 /* The data layer. The screens only talk to a store; this one keeps everything in memory and resets on reload.
    Every action resolves to null on success, or the reason it was refused, so a server-backed store can drop in. */
 import * as L from './logic.js';
+import { tookPart } from '../supabase/functions/_shared/views.js';
 
 export function memoryStore({ me, members = [], sessions = [], plans = [], timetables = [], views = {} }) {   // timetables: [{ month: 'YYYY-MM', source, days }]; views: what the Tracker tabs show, { erg, miles }
   const db = { me, members, sessions, plans, timetables, entries: {}, sheet: {} };   // sheet: km already in a session's cell, { session: km }, for tests   // db.me can change, so tests can look as a member. entries: the tracker, { member: { session: entry } } (no spreadsheet here)
@@ -25,6 +26,7 @@ export function memoryStore({ me, members = [], sessions = [], plans = [], timet
     checkEntry: async id => db.sheet[id] ?? 0,
     removeEntry: ok(id => { delete db.entries[db.me]?.[id]; }),
     retryEntry: ok(() => {}),
-    view: async which => structuredClone(views[which]) ?? 'The spreadsheet could not be read.'   // the Tracker tabs: the data, or why not
+    view: async which => { const v = structuredClone(views[which]) ?? 'The spreadsheet could not be read.', m = db.members.find(x => x.id === db.me);   // the Tracker tabs: the data, or why not
+      return which === 'erg' && Array.isArray(v) ? tookPart(v, m.name, m.first, m.resultsTo) : v; }   // your own sessions only, as the server sends
   };
 }

@@ -1,6 +1,6 @@
 // The Tracker tabs: making the erg rankings and the mileage from what the Google Sheets hold.
 import { test, expect } from 'vitest';
-import { ergView, attendanceView, milesView, hex } from '../supabase/functions/_shared/views.js';
+import { ergView, attendanceView, milesView, hex, tookPart } from '../supabase/functions/_shared/views.js';
 
 const tab = (title, rows) => ({ title, rows: rows.map(r => r.map(c => typeof c === 'string' ? { text: c, colour: null } : c)) });
 const HEAD = ['Rank', 'Name', 'Time/Distace', 'Split/500m', 'Rate', '', '', '', '', '', 'KEY'];   // the key is in column K
@@ -20,6 +20,17 @@ test('erg rankings: sessions newest first, empty columns and rowers without a re
   expect(list[1].rows.map(r => r.cells[1])).toEqual(['Liam', 'Ian']);
   expect(list[1].key).toEqual([{ text: 'RP3', colour: '#c9daf8' }]);
   expect(list[1].date).toBe('2026-11-04');
+});
+
+test('a rower sees only the sessions they have a result in: by nickname, full name or first name', () => {
+  const s = (title, ...names) => ({ title, rows: names.map((n, i) => ({ cells: [String(i + 1), n, '1:45.0'] })) });
+  const all = [s('W10', 'Liam', 'Artur'), s('W9', 'Liam'), s('W8', 'Cian Hynes', 'artur '), s('W7')];
+  expect(tookPart(all, 'Artur Siuda', 'Artur', '').map(x => x.title)).toEqual(['W10', 'W8']);   // first name, any case or spacing
+  expect(tookPart(all, 'Cian Hynes', 'Cian', null).map(x => x.title)).toEqual(['W8']);          // full name
+  expect(tookPart(all, 'Liam Byrne', 'Liam', 'Cian Hynes').map(x => x.title)).toEqual(['W10', 'W9', 'W8']);   // a nickname, or their own name
+  expect(tookPart(all, 'Liam Byrne', 'Liam', 'https://docs.google.com/spreadsheets/d/x/edit').map(x => x.title)).toEqual(['W10', 'W9']);   // own sheet: not a nickname
+  expect(tookPart(all, 'New Rower', 'New', '')).toEqual([]);                                     // in none: nothing
+  expect(all[0].rows).toHaveLength(2);                                                           // a session they did shows everyone's result
 });
 
 test('colours: white or none is no colour', () => {

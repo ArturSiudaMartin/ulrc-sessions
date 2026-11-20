@@ -393,7 +393,7 @@ test('the Tracker tabs: erg sessions newest first that open into their ranking, 
   const { btn } = helpers(page), tr = page.locator('#tracker');
   await btn('Tracker').click();
   const sessions = tr.locator('[data-erg]');
-  await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026', 'October 2026']);   // by month, newest first
+  await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026']);       // only the sessions Artur did: not October's 2k
   await expect(tr.locator('#t-erg-month option:checked')).toHaveText('November 2026');
   await expect(sessions).toHaveCount(2); await expect(sessions.first()).toContainText('Week 10: 3x18mins'); await expect(sessions.first()).toContainText('Wednesday 11/11/2026');
   await expect(tr.locator('table')).toHaveCount(0);                                   // closed until tapped
@@ -405,8 +405,13 @@ test('the Tracker tabs: erg sessions newest first that open into their ranking, 
   await expect(tr.locator('.key')).toContainText('RP3');
   await sessions.nth(1).click(); await expect(tr.locator('table')).toHaveCount(1); await expect(tr.locator('tbody tr')).toHaveCount(1);   // one open at a time
   await sessions.nth(1).click(); await expect(tr.locator('table')).toHaveCount(0);
+  await page.evaluate(() => { const d = window.ulrcDev.db; d.members.find(m => m.id === 'liam').squad = 'men'; d.me = 'liam'; return window.ulrcDev.refresh(); });
+  await page.click('#homebtn'); await btn('Tracker').click(); await expect(tr.locator('#t-erg-month option')).toHaveText(['November 2026', 'October 2026']);   // Liam: his own, by month, newest first
+  await expect(sessions).toHaveText([/Week 10: 3x18mins/]);                             // not the 8x500m, which only Artur did
   await page.selectOption('#t-erg-month', { label: 'October 2026' });
   await expect(sessions).toHaveText([/October 2k/]); await sessions.first().click(); await expect(tr.locator('tbody tr')).toHaveText(['1Liam6:12.3']);
+  await page.evaluate(() => { window.ulrcDev.db.me = 'artur'; return window.ulrcDev.refresh(); });
+  await page.click('#homebtn'); await btn('Tracker').click();
   const sheet = tr.getByRole('link', { name: 'Spreadsheet' });
   await expect(sheet).toHaveCount(0);                                                   // only on the Mileage tracker tab
   await btn('Mileage tracker').click();
@@ -493,7 +498,7 @@ test('the whole men\'s squad has the tracker, members as well as admins; no one 
   await add().click(); await page.fill('#k-m', '6'); await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.sess', { has: page.locator('[data-id="m1"]') }).first().locator('.trk p').first()).toHaveText('In the tracker: 6 km erg');
   expect(await page.evaluate(() => window.ulrcDev.db.entries.sean.m1.metres)).toBe(6000);
-  await page.click('#trackbtn'); await expect(page.locator('#tracker')).toContainText('Week 10: 3x18mins');   // the Tracker page too
+  await page.click('#trackbtn'); await expect(page.locator('#tracker')).toContainText('No erg sessions with your name in the spreadsheet yet.');   // the Tracker page too (Sean did none)
   await page.evaluate(() => { window.ulrcDev.db.members.find(m => m.id === 'sean').squad = 'women'; return window.ulrcDev.refresh(); });   // another squad: gone
   await expect(page.locator('#trackbtn')).toBeHidden(); await expect(page.locator('#main')).toBeVisible();
   expect(errs).toEqual([]);

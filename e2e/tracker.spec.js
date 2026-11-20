@@ -43,8 +43,8 @@ test('add to tracker puts the km in the sheet, and changes and removal follow', 
   // the Tracker page reads the test copies of the erg and men's sheets
   await page.getByRole('button', { name: 'Tracker', exact: true }).click();
   const tr = page.locator('#tracker');
-  await expect(tr.locator('[data-erg]').first()).toContainText("Week 10: 8x1' on7'r", SLOW);
-  await tr.locator('[data-erg]').first().click(); await expect(tr.locator('tbody tr').first()).toContainText('Liam');
+  await expect(tr).toContainText('No erg sessions with your name in the spreadsheet yet.', SLOW);   // their name isn't in the erg sheet: no one else's pieces
+  await expect(tr.locator('[data-erg]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mileage tracker' }).click();
   const gid = (await google(MEN, 'GET', '?fields=sheets.properties(title,sheetId)')).sheets.find(s => s.properties.title === tab).properties.sheetId;
   await expect(tr.getByRole('link', { name: 'Spreadsheet' })).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${MEN}/edit#gid=${gid}`, SLOW);   // their own tab

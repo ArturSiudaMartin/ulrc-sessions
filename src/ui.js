@@ -151,7 +151,7 @@ export function start(store) {
   const youIn = names => tabFor(names, data.me.name, data.me.first, data.me.resultsTo);   // your own row stands out: your nickname, full name or first name, as the sheet has it
   const table = (head, rows) => `<div class="tbl"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const row = (cells, name, colour, you) => `<tr${name === you ? ' class="you"' : ''}${colour ? ` style="background:${colour};color:#0b0f0c"` : ''}>${cells.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`;
-  const ergHtml = all => { if (!all.length) return '<p class="mine">No erg sessions in the spreadsheet yet.</p>';
+  const ergHtml = all => { if (!all.length) return '<p class="mine">No erg sessions with your name in the spreadsheet yet.</p>';
     const months = [...new Set(all.map(s => s.date.slice(0, 7)))], pick = months.includes(ergMonth) ? ergMonth : months[0];   // newest first, like the sessions
     return `<select id="t-erg-month" aria-label="Month">${months.map(m => opt(m, monthName(m), pick)).join('')}</select>` + all.filter(s => s.date.startsWith(pick)).map(s => `<div class="erg">
       <button type="button" data-erg="${esc(s.title)}" aria-expanded="${ergOpen === s.title}"><b>${esc(s.title)}</b> <span>${dayName(s.date)} ${fmt(s.date)}</span></button>${ergOpen !== s.title ? '' : `

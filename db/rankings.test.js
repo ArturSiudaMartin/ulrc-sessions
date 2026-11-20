@@ -1,18 +1,19 @@
 // The Tracker page's tabs: the rankings function reads the TEST COPIES of the erg and men's sheets (the test project's TEST_SHEETS),
-// as they were copied on 16/11/2026, and only the men's squad can (members as well as admins).
+// as they were copied on 16/11/2026, and only the men's squad can (members as well as admins). Each rower gets only the erg sessions they took part in.
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { server, run, ok, keeper, member, tidy } from './helpers.js';
 import { MEN, OWN, REAL_OWN, google, copyTab } from './google.js';
 
-let A, M, W;
+let A, M, W, L;
 const ask = async (who, view) => { const { data, error } = await who.c.functions.invoke('rankings', { body: { view } });
   if (error) throw new Error(`rankings ${view}: ${error.context?.status ?? ''} ${await error.context?.text?.().catch(() => '') ?? error.message}`.slice(0, 300));   // the platform's status, if it fails
   return data; };
-const read = async view => { const r = await ask(A, view); expect(r.error).toBeUndefined(); return r; };   // a refusal shows its reason
+const read = async view => { const r = await ask(L, view); expect(r.error).toBeUndefined(); return r; };   // a refusal shows its reason
 beforeAll(async () => {
   await keeper();
-  [A, M, W] = await Promise.all([member('rka', true), member('rkm', false), member('rkw', true)]);
-  await ok(server.from('profiles').update({ squad: 'men' }).in('id', [A.id, M.id]));
+  [A, M, W, L] = await Promise.all([member('rka', true), member('rkm', false), member('rkw', true), member('rkl')]);
+  await ok(server.from('profiles').update({ squad: 'men' }).in('id', [A.id, M.id, L.id]));
+  await ok(server.from('profiles').update({ results_to: 'Liam' }).eq('id', L.id));   // L: a member down as Liam in the sheets
   await ok(server.from('profiles').update({ squad: 'women' }).eq('id', W.id));
 }, 30000);
 afterAll(tidy);
@@ -26,9 +27,11 @@ test('piece attendance: the Attendance tab of the erg sheet, a row per rower wit
   expect(a.erg.length).toBeGreaterThan(0); expect(b.attendance.length).toBe(attendance.length);
 }, 60000);
 
-test('erg rankings: every session in the sheet, hidden tabs too, newest first, with its table, row colours and key', async () => {
+test('erg rankings: every session Liam did, hidden tabs too, newest first, with its table (everyone in it), row colours and key', async () => {
   const { erg } = await read('erg');
-  expect(erg.length).toBeGreaterThanOrEqual(28);
+  expect(erg.length).toBeGreaterThanOrEqual(27);
+  for (const s of erg) expect(s.rows.some(r => r.cells[1] === 'Liam')).toBe(true);
+  expect(erg.some(x => x.title === 'Week 4: 3x1250m')).toBe(false);                         // Liam has no result there
   expect(erg.map(s => s.date)).toEqual([...erg.map(s => s.date)].sort().reverse());
   expect(erg[0]).toMatchObject({ title: "Week 10: 8x1' on7'r", date: '2026-11-13', workout: '8x1min 7min rest' });
   const s = erg.find(x => x.title === "Week 10: 8x500m 5'r");
@@ -72,8 +75,16 @@ test('the Spreadsheet button: your own tab in the men\'s sheet, or your own shee
   } finally { await drop(); }
 }, 60000);
 
+test('only the sessions you took part in: another rower gets theirs, and someone in none gets none', async () => {
+  await ok(server.from('profiles').update({ results_to: 'Cian Hynes' }).eq('id', M.id));
+  try {
+    expect((await ask(M, 'erg')).erg.map(s => s.title).sort()).toEqual(['Week 7: 3x18mins', 'Week 7: 5x5mins', "Week 7: 8x1'on7'r", "Week 9: 8x500m 5'r"]);
+  } finally { await ok(server.from('profiles').update({ results_to: null }).eq('id', M.id)); }
+  expect(await ask(A, 'erg')).toEqual({ erg: [] });                                     // A's name isn't in the erg sheet
+}, 30000);
+
 test('the whole men\'s squad can see them, members too; other squads can\'t', async () => {
-  expect((await ask(M, 'erg')).erg.length).toBeGreaterThan(0);                         // M: a member of the men's squad
+  expect(await ask(M, 'erg')).toEqual({ erg: [] });                                     // (M is in no session)                         // M: a member of the men's squad
   expect((await ask(M, 'attendance')).attendance.length).toBeGreaterThan(0);
   expect(await ask(W, 'erg')).toEqual({ error: 'The tracker is only for the men\'s squad for now.' });   // W: an admin in the women's squad
   expect(await ask(A, 'other')).toEqual({ error: 'Choose erg or miles.' });
