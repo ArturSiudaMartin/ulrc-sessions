@@ -1,5 +1,5 @@
 /* The screens. They read a snapshot from the store, render it, and send every change back through the store. */
-import { CONFIG, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN, setDistances,
+import { limitOf, TYPES, today, fmt, dayName, stats, group, clash, parseDate, validate, blockLine, FIELDS, MAXLEN, setDistances,
   cleanBlocks, cleanExercises, setsReps, validatePlan, planOptions, parsePlans, ttFor, ttHas, ttFill, ttSummary, recommendPlan, wodItems, sameTime, shortName, trackable } from './logic.js';
 import { KINDS, NAMES, km, parseTime, showTime, tabFor } from '../supabase/functions/_shared/tracker.js';
 import { fileRows, pdfPages } from './reader.js';
@@ -281,7 +281,7 @@ export function start(store) {
     ${id ? '' : `<div class="tt" id="f-tt">${ttHtml(parseDate(v.date))}</div><input type="hidden" id="f-ttkey" value="">`}
     <p class="err" id="f-err" hidden></p>
     <div class="acts"><button class="pri" type="submit">Save</button>${btn('cancel', { id: '' }, 'Cancel')}</div></form>`;
-  const panel = () => editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: CONFIG.defaultLimit })   // the button goes while its form is open
+  const panel = () => editing === 'new' ? form({ date: today(), time: '', type: 'erg', limit: limitOf('erg') })   // the button goes while its form is open
     : `<div class="acts">${btn('new', { id: '' }, 'Add session', 'class="pri"')}</div>`;
   const acts = s => {
     const mine = s.signups.find(x => x.member === me()), st = stats(s);
@@ -311,7 +311,7 @@ export function start(store) {
     <div class="what">${s.note ? `<p class="detail">${esc(s.note)}</p>` : ''}${blocksHtml(s.blocks)}${s.type === 'weights' ? planHtml(s.planId) : ''}
       <p class="count">${st.text}</p>
       ${names(s)}
-      ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? CONFIG.defaultLimit, blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
+      ${editing === s.id ? form({ date: s.date, time: s.time, type: s.type, limit: s.limit ?? limitOf(s.type), blocks: s.blocks, planId: s.planId, note: s.note }, s.id)
         : (canAct ? acts(s) : '') + trackHtml(s) + (adminOn ? tools(s) : '')}</div></li>`; };
   const wodHtml = day => { const l = wodItems(data.sessions, data.timetable, data.plans, day);
     return l.length ? l.map(w => `<div class="wk"><span class="lbl">${esc(w.label)}</span>${blocksHtml(w.blocks)}${w.planId ? planHtml(w.planId, w.label) : ''}${
@@ -510,7 +510,9 @@ export function start(store) {
     editing = null;
     send(plan ? store.savePlans([{ value: r.value, id: f.dataset.id || null }]) : store.saveSession(r.value, f.dataset.id || null));
   });
-  function showFor(t) { $('f-limit-wrap').hidden = t === 'run'; $('f-pieces').hidden = t !== 'erg'; $('f-plan-wrap').hidden = t !== 'weights'; }   // limit for erg and weights, pieces for erg, plan for weights
+  function showFor(t) {
+    if (!$('f-limit-show').hidden && !$('f-type').closest('form').dataset.id) { $('f-limit').value = limitOf(t); $('f-limit-text').textContent = limitOf(t); }   // a new session's limit follows the type until changed
+    $('f-limit-wrap').hidden = t === 'run'; $('f-pieces').hidden = t !== 'erg'; $('f-plan-wrap').hidden = t !== 'weights'; }   // limit for erg and weights, pieces for erg, plan for weights
   app.addEventListener('change', e => {
     if (e.target.id === 'f-type') showFor(e.target.value); if (e.target.id === 'f-pfile') readPlanFile(e.target); if (e.target.id === 't-file') readTimetableFile(e.target);
     if (e.target.classList.contains('t-type')) {   // pieces for erg, a plan for weights

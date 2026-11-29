@@ -55,6 +55,20 @@ test('sessions, pieces, plans and the timetable in admin and member view', async
   await btn('Manage').click(); await btn('Delete session').click(); await expect(btn('Confirm delete')).toBeVisible(); await btn('Cancel').click(); await expect(list()).toContainText('06:45');
   await btn('Delete session').click(); await btn('Confirm delete').click(); await expect(list()).toContainText('No sessions yet.');
 
+  // Tank Technical: a type with a limit, which anyone can join whatever else they're in that time slot
+  await open(page, '/?mock&examples');
+  await btn('Add session').click(); await expect(page.locator('#f-type option')).toHaveText(['Erg', 'Weights', 'Run', 'Tank Technical']);
+  await on('2026-11-02'); await page.fill('#f-time', '07:15'); await type('tank'); await expect(page.locator('#f-limit-wrap')).toBeVisible();
+  await expect(page.locator('#f-limit-text')).toHaveText('8'); await type('erg'); await expect(page.locator('#f-limit-text')).toHaveText('20');   // the usual limit follows the type
+  await type('tank'); await expect(page.locator('#f-limit-text')).toHaveText('8');
+  await expect(page.locator('#f-pieces')).toBeHidden(); await btn('Change').click(); await page.fill('#f-limit', '6'); await submit();
+  await expect(page.locator('form')).toHaveCount(0);
+  const tank = list().locator('.sess', { hasText: 'Tank Technical' });
+  await expect(tank).toContainText('07:15'); await expect(tank).toContainText('0 of 6'); await expect(tank.locator('.note')).toHaveCount(0);
+  await tank.getByRole('button', { name: 'Join', exact: true }).click(); await expect(tank).toContainText('1 of 6');   // Artur is in the 06:30 erg too
+  await expect(tank.getByRole('button', { name: 'Join on bike' })).toHaveCount(0);
+  await expect(list().locator('.sess', { hasText: '08:00' })).toContainText('You can only be in one morning session at a time.');   // the erg still counts
+
   // member view hides admin controls
   await open(page, '/?mock&examples');
   await expect(list()).toContainText('4 of 4, plus 1 of 4 on bike');

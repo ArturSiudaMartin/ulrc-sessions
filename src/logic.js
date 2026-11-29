@@ -1,7 +1,9 @@
 /* The club's rules and wording, shared by the screens and the data layer. No DOM in here. */
 import { KINDS } from '../supabase/functions/_shared/tracker.js';
-export const CONFIG = { defaultLimit: 20, bikeLimit: 4 };   // bikeLimit: on-bike places per erg session, on top of the rowing limit
-export const TYPES = { erg: 'Erg', weights: 'Weights', run: 'Run' };
+export const CONFIG = { defaultLimit: 20, tankLimit: 8, bikeLimit: 4 };   // tankLimit: Tank Technical's usual limit. bikeLimit: on-bike places per erg session, on top of the rowing limit
+export const limitOf = type => type === 'tank' ? CONFIG.tankLimit : CONFIG.defaultLimit;   // a new session's limit until changed
+export const TYPES = { erg: 'Erg', weights: 'Weights', run: 'Run', tank: 'Tank Technical' };
+const FREE = ['run', 'tank'];   // these don't count towards one session per time slot: anyone can join, whatever else they're in
 
 const pad = n => String(n).padStart(2, '0');
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -39,8 +41,8 @@ export function shortName(members, id) {
   const m = members.find(x => x.id === id); if (!m) return '';
   return members.some(x => x.id !== id && !x.removed_at && firstOf(x) === firstOf(m)) ? m.name : m.first || m.name.split(' ')[0];
 }
-export const clash = (sessions, s, m) => s.type !== 'run' && sessions.some(o => o.id !== s.id && o.type !== 'run' &&
-  o.date === s.date && o.period === s.period && o.signups.some(x => x.member === m));   // runs are exempt
+export const clash = (sessions, s, m) => !FREE.includes(s.type) && sessions.some(o => o.id !== s.id && !FREE.includes(o.type) &&
+  o.date === s.date && o.period === s.period && o.signups.some(x => x.member === m));   // runs and Tank Technical are exempt
 export function join(sessions, id, m, bike) {
   const s = find(sessions, id);
   if (!s) return 'That session no longer exists.';
@@ -89,7 +91,7 @@ export function blockLine(b) {   // for example "6 x 2k, 5min Rest, Rate 26"
   const p = b.n && b.piece ? `${b.n} x ${b.piece}` : b.n ? `${b.n} pieces` : b.piece || '';
   return [p, b.rest && `${b.rest} Rest`, b.rate && `Rate ${b.rate}`].filter(Boolean).join(', ');
 }
-export function validate(f, defLimit = CONFIG.defaultLimit) {   // a session needs only a date, a start time and a type
+export function validate(f, defLimit = limitOf(f.type)) {   // a session needs only a date, a start time and a type
   const date = parseDate(f.date); if (!date) return { error: 'Pick a date.' };
   const time = parseTime(f.time); if (!time) return { error: 'Enter the start time as HH:MM or HH.MM, 24-hour, for example 17:00 or 17.00.' };
   if (!TYPES[f.type]) return { error: 'Choose a type.' };

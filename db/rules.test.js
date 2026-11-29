@@ -125,6 +125,23 @@ test('one morning and one evening per day; runs don\'t count', async () => {
   expect(await M.rpc('join_session', { p_session: other.id })).toBe(null);             // another day is fine
 });
 
+test('Tank Technical: anyone can join whatever else they are in that time slot, and still join another; its limit counts', async () => {
+  const [erg, wt, tank] = [await session({ date: day(906), time: '06:30' }), await session({ date: day(906), time: '08:00', type: 'weights' }),
+    await session({ date: day(906), time: '07:00', type: 'tank', limit: 2 })];
+  expect(tank).toMatchObject({ type: 'tank', row_limit: 2 });
+  expect(await M.rpc('join_session', { p_session: erg.id })).toBe(null);
+  expect(await M.rpc('join_session', { p_session: tank.id })).toBe(null);             // already in a morning erg: fine
+  expect(await N.rpc('join_session', { p_session: tank.id })).toBe(null);             // N joins the tank first...
+  expect(await N.rpc('join_session', { p_session: wt.id })).toBe(null);               // ...and can still take a morning weights
+  expect(await M.rpc('join_session', { p_session: wt.id })).toBe('You can only be in one morning session at a time.');   // erg and weights still clash
+  expect(await O.rpc('join_session', { p_session: tank.id })).toBe('Session full');
+  expect(await O.rpc('join_session', { p_session: tank.id, p_bike: true })).toBe('Only erg sessions have on bike.');
+  expect(await A.rpc('admin_add_signup', { p_session: tank.id, p_member: B.id })).toBe('Session full');
+  expect(await M.rpc('leave_session', { p_session: tank.id })).toBe(null);
+  expect(await A.rpc('admin_add_signup', { p_session: tank.id, p_member: O.id })).toBe(null);   // an admin adding someone: the same
+  expect((await session({ date: day(906), time: '07:30', type: 'tank' })).row_limit).toBe(8);    // no limit given: Tank Technical's usual 8
+});
+
 test('past sessions are read-only for members; admins can still remove names', async () => {
   const p = await session({ date: day(-1) });
   expect(await M.rpc('join_session', { p_session: p.id })).toBe('That session has finished.');

@@ -18,6 +18,21 @@ test('example sessions: counts, order, sign-up rules', () => {
   eq(join(S, 's2', 'ian', true), null);
   eq(MEMBERS.length, 13);                                                             // two of them are called Daniel
 });
+test('Tank Technical: has a limit, and joining it ignores the one-session-per-time-slot rule, both ways', () => {
+  const T = SAMPLE_SESSIONS();
+  T.push({ id: 'tk', date: T[1].date, time: '07:30', period: 'morning', type: 'tank', limit: 2, signups: [] });
+  eq(join(T, 'tk', 'artur', false), null);                                          // Artur is in the 06:30 erg: still fine
+  eq(join(T, 'tk', 'eoin', false), null);                                           // and Eoin, in the 08:00 weights
+  eq(join(T, 'tk', 'ian', false), 'Session full');                                  // its limit still counts
+  eq(join(T, 'tk', 'sean', true), 'Only erg sessions have on bike.');
+  eq(join(T, 's6', 'artur', false), 'You can only be in one morning session at a time.');   // the erg still clashes with weights
+  T[1].signups = T[1].signups.filter(x => x.member !== 'artur');
+  eq(join(T, 's6', 'artur', false), null);                                          // being in the tank doesn't block another session
+  eq(validate({ date: '09/11/2026', time: '07:30', type: 'tank', limit: '' }).value.limit, 8);           // its usual limit is 8
+  eq(validate({ date: '09/11/2026', time: '07:30', type: 'erg', limit: '' }).value.limit, 20);
+  eq(validate({ date: '09/11/2026', time: '07:30', type: 'tank', limit: '12' }).value.limit, 12);
+  eq(!!validate({ date: '09/11/2026', time: '07:30', type: 'tank', limit: '0' }, 20).error, true);   // a limit is needed
+});
 test('date and time parsing', () => {
   eq([parseDate('02/11/2026'), parseDate('2/1/2026'), parseDate('29/02/2028'), parseDate(' 05/12/2026 ')], ['2026-11-02', '2026-01-02', '2028-02-29', '2026-12-05']);
   eq([parseDate('2026-11-02'), parseDate('2028-02-29'), parseDate(' 2026-12-05 ')], ['2026-11-02', '2028-02-29', '2026-12-05']);
