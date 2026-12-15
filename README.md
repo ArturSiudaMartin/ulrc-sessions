@@ -1,8 +1,8 @@
 # ULRC Sessions
 
-Training sessions for ULRC members: sign up, see who's going, and (for admins) manage sessions, weights plans and timetables.
+# **If you would like a version to be created for your own club please reach out.**
 
-If you would like a version to be created for your own club please reach out. 
+Training sessions for ULRC members: sign up, see who's going, and (for admins) manage sessions, weights plans and timetables.
 
 ## Run it
 
